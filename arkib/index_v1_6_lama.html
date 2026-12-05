@@ -8,7 +8,7 @@ const sb=createClient('https://umagwcxfnhuynkqbwpbg.supabase.co','sb_publishable
 const $=id=>document.getElementById(id);
 const iso=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const TEACHERS=['MARINA BINTI HAJI ABU BAKAR','ZAIZURA BINTI MOHAMAD','MOHD HAZRUL BIN AZMI','MUNIRAH BINTI HASHIM','NUR ANIS ALYANY BINTI ABDUL HALIM','BADRUL AMIN BIN BAKRI'];
+const TEACHERS=['GURU A','GURU B','GURU C','GURU D','GURU E','GURU F'];
 let user=null,student=null,cls=null,dayRecord=null,history=[];
 const notify=(t,bad=false)=>{$('message').textContent=t;$('message').style.background=bad?'#ffeded':'#e8f5ec';$('message').style.color=bad?'#9b2222':'#18583d'};
 $('date').value=iso();$('attendanceDate').value=iso();
