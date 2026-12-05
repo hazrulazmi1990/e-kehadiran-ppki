@@ -1216,9 +1216,15 @@ $('staffSave').onclick=async()=>{
 };
 function staffPrintSection(){
  if(!staffAvailable||!staffList.length)return '';
- const c=staffCounts();
- const rows=staffList.map(k=>{const r=staffDay.get(String(k.id));return `<tr><td>${esc(k.nama)}</td><td>${esc(k.jawatan)}</td><td>${esc(r?STAFF_LABEL[r.status]:'Belum ditanda')}</td><td>${esc(r?.catatan||'')}</td></tr>`}).join('');
- return `<h2>Kehadiran Guru &amp; PPM</h2><p class="print-note"><b>Hadir:</b> ${c.HADIR}/${c.jumlah}${STAFF_STATUS.filter(s=>s!=='HADIR'&&c[s]).map(s=>` · <b>${esc(STAFF_LABEL[s])}:</b> ${c[s]}`).join('')}${c.belum?` · <b>Belum ditanda:</b> ${c.belum}`:''}${staffTest?' · DATA UJIAN':''}</p><table><thead><tr><th style="width:38%">Nama</th><th>Jawatan</th><th>Status</th><th>Catatan</th></tr></thead><tbody>${rows}</tbody></table>`;
+ const c=staffCounts(),tag=staffTest?' <i>(data ujian)</i>':'';
+ const absent=staffList.filter(k=>{const r=staffDay.get(String(k.id));return r&&r.status!=='HADIR'});
+ const pending=staffList.filter(k=>!staffDay.get(String(k.id)));
+ const pendingNote=pending.length?`<p class="attendance-draft">⏳ Belum ditanda (${pending.length}): ${pending.map(k=>esc(k.nama)).join(', ')}</p>`:'';
+ if(!absent.length&&!pending.length)
+  return `<h2>Kehadiran Guru &amp; PPM</h2><p class="print-note">✅ <b>Semua kakitangan hadir (${c.HADIR}/${c.jumlah}).</b>${tag}</p>`;
+ const ringkas=`<b>Hadir:</b> ${c.HADIR}/${c.jumlah}`+STAFF_STATUS.filter(s=>s!=='HADIR'&&c[s]).map(s=>` · <b>${esc(STAFF_LABEL[s])}:</b> ${c[s]}`).join('');
+ const table=absent.length?`<table><thead><tr><th style="width:42%">Nama</th><th>Jawatan</th><th>Status</th><th>Catatan</th></tr></thead><tbody>${absent.map(k=>{const r=staffDay.get(String(k.id));return `<tr><td>${esc(k.nama)}</td><td>${esc(k.jawatan)}</td><td>${esc(STAFF_LABEL[r.status])}</td><td>${esc(r.catatan||'')}</td></tr>`}).join('')}</tbody></table>`:'';
+ return `<h2>Kehadiran Guru &amp; PPM</h2><p class="print-note">${ringkas}${tag}</p>${table}${pendingNote}`;
 }
 // V2.4 — Stored daily duty report, restricted by database RLS to ADMIN / scheduled active duty teacher.
 const dailyFields=['dailySituasi','dailyKebersihan','dailyCatatan','dailyTindakan'];
