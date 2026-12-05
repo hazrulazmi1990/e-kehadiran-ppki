@@ -986,7 +986,7 @@ function buildPrintableReport(){
   for(const st of absent){const rec=dayRecord(st.id);absentRows.push(`<tr><td>${absentRows.length+1}</td><td>${esc(c.nama_kelas)}</td><td>${esc(st.nama_murid)}</td><td>${esc(rec?.sebab||'Tidak dinyatakan')}</td></tr>`)}
  }
  const absenceTable=absentRows.length?`<table class="absence-table"><thead><tr><th style="width:7%">Bil</th><th style="width:24%">Kelas</th><th style="width:45%">Nama murid</th><th style="width:24%">Sebab</th></tr></thead><tbody>${absentRows.join('')}</tbody></table>`:'<p>Tiada murid tidak hadir direkodkan.</p>';
- const annex=absentRows.length>6;
+ const annex=absentRows.length>0; // V2.8: senarai murid tidak hadir sentiasa di lampiran (muka surat 2)
  const report=dailyReport&&dailyReport.tarikh===d?`<table><tbody>
   <tr><td>Keadaan murid / perjalanan sesi</td><td>${esc(dailyReport.keadaan_sesi||'Belum dinilai')}</td></tr>
   <tr><td>Kebersihan / keceriaan</td><td>${esc(dailyReport.kebersihan||'Belum dinilai')}</td></tr>
@@ -1003,7 +1003,7 @@ function buildPrintableReport(){
  (!complete?`<p class="attendance-draft">DRAF — KEHADIRAN ATAU TAKWIM BELUM LENGKAP (${counts.pending} murid belum ditanda; takwim: ${dayKind==='SEKOLAH'?'hari sekolah':dayKind==='CUTI'?'cuti':'belum disahkan'}). Peratus rasmi hanya selepas semua murid ditanda dan tarikh disahkan sebagai hari sekolah.</p>`:'')+
  staffPrintSection()+
  `<h2>Peratus kehadiran mengikut kelas</h2><table><thead><tr><th style="width:28%">Kelas</th><th>Jumlah</th><th>Hadir</th><th>Tidak hadir</th><th>Belum</th><th>% Hadir</th></tr></thead><tbody>${classRows.join('')}</tbody><tfoot><tr><th>KESELURUHAN PPKI</th><th>${counts.total}</th><th>${counts.present}</th><th>${counts.absent}</th><th>${counts.pending}</th><th>${esc(rate)}</th></tr></tfoot></table>
- ${!annex?`<h2>Senarai murid tidak hadir</h2>${absenceTable}`:`<p class="print-note"><b>Senarai murid tidak hadir:</b> ${absentRows.length} murid. Lihat lampiran selepas laporan utama.</p>`}
+ ${!annex?`<p class="print-note"><b>Senarai murid tidak hadir:</b> Tiada.</p>`:`<p class="print-note"><b>Senarai murid tidak hadir:</b> ${absentRows.length} murid — lihat <b>Lampiran</b> (muka surat 2).</p>`}
  <section class="daily-report-print"><h2>Laporan Guru Bertugas Harian</h2>${report}</section>
  ${isuPrint(d)}
  <section class="print-verification"><div class="print-sign-block"><p><b>Disediakan oleh:</b></p><div class="signature-space"></div><div class="signature-line"></div><b>${esc(dailyAuthor)}</b><div>Guru Bertugas PPKI</div><div>Tarikh: __________________</div></div></section>
