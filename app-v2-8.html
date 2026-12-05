@@ -31,6 +31,12 @@ button:disabled{opacity:.5;cursor:not-allowed}.ok{color:#116c4a}.error{color:#a1
 .ks-title .print-warning{font:bold 7.5pt Arial,Helvetica,sans-serif;margin:3pt 0 0;color:#8a1f1f}
 .print-sheet,.print-sheet *{hyphens:manual!important;-webkit-hyphens:manual!important}
 .staff-print td:first-child{white-space:nowrap}
+.isu-row{display:grid;grid-template-columns:minmax(160px,1.4fr) 130px minmax(140px,1.4fr) auto;gap:6px;align-items:center;margin:6px 0}
+.isu-row select,.isu-row input{width:100%}
+.staff-print .grp td{background:#eef3f8!important;font-weight:bold}
+.print-sheet .print-verification{break-inside:avoid}
+.print-sheet .print-verification .signature-space{height:26pt!important}
+@media(max-width:720px){.isu-row{grid-template-columns:1fr 1fr}.isu-row input{grid-column:1/-1}}
 .staff-group{margin:10px 0 2px;font-weight:700;color:#163e6b}
 /* V2.8 — amaran rangkaian & kehadiran kakitangan */
 .net-banner{position:sticky;top:0;z-index:50;margin:0 0 10px;padding:12px 14px;border-radius:12px;background:#8a1f1f;color:#fff;font-weight:600;line-height:1.45}
@@ -366,6 +372,19 @@ footer{padding-top:16px;text-align:center}
 .daily-reset-note{font-size:11px;color:#586b7e;margin:7px 0 0}
 .daily-reset-button{border:1px solid #c5a6a6;background:#fff8f6;color:#8d3731}
 .daily-reset-button:disabled{opacity:.4;cursor:not-allowed}
+
+/* V2.8 — padatkan cetakan harian supaya tandatangan kekal di muka surat 1 */
+@media print{
+ .print-sheet h2{margin:7pt 0 3pt!important}
+ .print-sheet .kepala-surat .ks-jata{height:46pt!important}
+ .print-sheet .kepala-surat .ks-logo{height:50pt!important}
+ .print-sheet .ks-title{margin:4pt 0 5pt!important}
+ .print-sheet .daily-report-print{margin-top:6pt!important}
+ .print-sheet .daily-report-print h2{margin:6pt 0 3pt!important;padding-top:5pt!important}
+ .print-sheet .print-verification{margin-top:6pt!important}
+ .print-sheet .print-verification .signature-space{height:18pt!important}
+ .print-sheet .print-meta{margin-bottom:2pt!important}
+}
 </style><meta name="theme-color" content="#123e70"/><meta name="application-name" content="e-Kehadiran PPKI"/><meta name="mobile-web-app-capable" content="yes"/><link rel="manifest" href="./e_kehadiran_manifest.webmanifest"/><link rel="icon" type="image/svg+xml" href="./pwa-icon.svg"/></head><body>
 <main class="shell">
 <header class="top" aria-label="Identiti e-Kehadiran PPKI SMK Redang Panjang">
@@ -414,6 +433,8 @@ footer{padding-top:16px;text-align:center}
   <div class="field"><label for="dailyCatatan">Aktiviti / catatan bertugas / pengumuman</label><textarea id="dailyCatatan" rows="3" maxlength="1000" placeholder="Contoh: Perhimpunan pagi berjalan lancar.
 " spellcheck="true"></textarea></div>
   <div class="field"><label for="dailyPulangAwal">Guru / murid yang pulang awal (jika ada)</label><textarea id="dailyPulangAwal" rows="2" maxlength="1000" placeholder="Contoh: Cikgu A pulang 11.00 pagi (urusan rasmi). Murid B dijemput ibu bapa 10.30 pagi." spellcheck="true"></textarea></div>
+  <div class="field"><label for="dailyGuruKeluar">Guru keluar (tugas rasmi)</label><p class="muted small" id="dailyGuruKeluarAuto">Status Urusan rasmi / Kursus pada kehadiran kakitangan dimasukkan secara automatik.</p><textarea id="dailyGuruKeluar" rows="2" maxlength="1000" placeholder="Tambahan (jika ada), contoh: Cikgu A keluar 10.00 pagi ke PPD — mesyuarat." spellcheck="true"></textarea></div>
+  <div class="field"><label>Disiplin / masalah murid / murid sakit</label><p class="muted small">Catat ringkas sahaja (cth. demam, bergaduh). Jangan masukkan diagnosis atau butiran perubatan.</p><div id="isuRows"></div><button class="ghost" id="isuAdd" type="button">➕ Tambah murid</button></div>
   <div class="field"><label for="dailyTindakan">Isu dan tindakan susulan (jika ada)</label><textarea id="dailyTindakan" rows="3" maxlength="1000" placeholder="Contoh: Tiada isu atau nyatakan tindakan yang perlu disusuli." spellcheck="true"></textarea></div>
   <p class="muted small daily-privacy">🔒 Elakkan catatan maklumat perubatan, diagnosis atau butiran peribadi murid. Sila gunakan saluran sekolah yang dibenarkan bagi laporan sensitif.</p>
   <div class="actions"><button id="saveDailyReport" class="primary" type="button">💾 Simpan laporan guru bertugas</button><button id="reloadDailyReport" class="ghost" type="button">🔄 Muat semula laporan</button><button id="resetTrialDailyReport" class="ghost daily-reset-button hidden" type="button" title="ADMIN sahaja: padam catatan percubaan yang disimpan sebelum 23/11/2026, dengan rekod audit.">🧹 Kosongkan catatan percubaan</button><button id="printDailyQuick" class="ghost" type="button">🖨️ Cetak Harian A4</button></div>
@@ -962,27 +983,29 @@ function buildPrintableReport(){
   const pending=members.length-hadir-absent.length;
   const classRate=percentOrDash(hadir,members.length,pending===0&&dayConfirmed);
   classRows.push(`<tr><td>${esc(c.nama_kelas)}</td><td>${members.length}</td><td>${hadir}</td><td>${absent.length}</td><td>${pending}</td><td><b>${esc(classRate)}</b></td></tr>`);
-  for(const st of absent){const rec=dayRecord(st.id);absentRows.push(`<tr><td>${esc(c.nama_kelas)}</td><td>${esc(st.nama_murid)}</td><td>${esc(rec?.sebab||'Tidak dinyatakan')}</td></tr>`)}
+  for(const st of absent){const rec=dayRecord(st.id);absentRows.push(`<tr><td>${absentRows.length+1}</td><td>${esc(c.nama_kelas)}</td><td>${esc(st.nama_murid)}</td><td>${esc(rec?.sebab||'Tidak dinyatakan')}</td></tr>`)}
  }
- const absenceTable=absentRows.length?`<table class="absence-table"><thead><tr><th style="width:28%">Kelas</th><th style="width:48%">Nama murid</th><th style="width:24%">Sebab</th></tr></thead><tbody>${absentRows.join('')}</tbody></table>`:'<p>Tiada murid tidak hadir direkodkan.</p>';
- const annex=absentRows.length>6;
+ const absenceTable=absentRows.length?`<table class="absence-table"><thead><tr><th style="width:7%">Bil</th><th style="width:24%">Kelas</th><th style="width:45%">Nama murid</th><th style="width:24%">Sebab</th></tr></thead><tbody>${absentRows.join('')}</tbody></table>`:'<p>Tiada murid tidak hadir direkodkan.</p>';
+ const annex=absentRows.length>0; // V2.8: senarai murid tidak hadir sentiasa di lampiran (muka surat 2)
  const report=dailyReport&&dailyReport.tarikh===d?`<table><tbody>
   <tr><td>Keadaan murid / perjalanan sesi</td><td>${esc(dailyReport.keadaan_sesi||'Belum dinilai')}</td></tr>
   <tr><td>Kebersihan / keceriaan</td><td>${esc(dailyReport.kebersihan||'Belum dinilai')}</td></tr>
   <tr><td>Aktiviti / catatan bertugas / pengumuman</td><td>${esc(dailyReport.catatan||'Tiada catatan')}</td></tr>
   <tr><td>Guru / murid pulang awal</td><td>${esc(dailyReport.pulang_awal||'Tiada')}</td></tr>
+  <tr><td>Guru keluar (tugas rasmi)</td><td>${guruKeluarPrint(d)}</td></tr>
   <tr><td>Isu dan tindakan susulan</td><td>${esc(dailyReport.tindakan||'Tiada catatan')}</td></tr>
- </tbody></table><p class="print-note">Laporan harian telah disimpan dalam Supabase bagi tarikh ini.</p>`:
+ </tbody></table>`:
  '<div class="daily-unsaved">Tiada laporan bertugas tersimpan bagi tarikh ini.</div>';
  return reportPrintHeader('LAPORAN GURU BERTUGAS HARIAN PPKI')+
- `<div class="print-meta"><div><b>Tarikh:</b> ${esc(showDateMY(d))}</div><div><b>Sesi:</b> ${esc(session)}</div>
+ `<div class="print-meta"><div><b>Tarikh:</b> ${esc(showDateMY(d))} (${esc(dayNameMY(d))})</div><div><b>Sesi:</b> ${esc(session)}</div>
  <div><b>Guru bertugas:</b> ${esc(teacherName(du?.guru_bertugas_id))}</div><div><b>Guru zikir:</b> ${esc(teacherName(du?.guru_zikir_id))}</div>
  ${academicWeekPrintRow(d)}</div>`+
  (!complete?`<p class="attendance-draft">DRAF — KEHADIRAN ATAU TAKWIM BELUM LENGKAP (${counts.pending} murid belum ditanda; takwim: ${dayKind==='SEKOLAH'?'hari sekolah':dayKind==='CUTI'?'cuti':'belum disahkan'}). Peratus rasmi hanya selepas semua murid ditanda dan tarikh disahkan sebagai hari sekolah.</p>`:'')+
  staffPrintSection()+
  `<h2>Peratus kehadiran mengikut kelas</h2><table><thead><tr><th style="width:28%">Kelas</th><th>Jumlah</th><th>Hadir</th><th>Tidak hadir</th><th>Belum</th><th>% Hadir</th></tr></thead><tbody>${classRows.join('')}</tbody><tfoot><tr><th>KESELURUHAN PPKI</th><th>${counts.total}</th><th>${counts.present}</th><th>${counts.absent}</th><th>${counts.pending}</th><th>${esc(rate)}</th></tr></tfoot></table>
- ${!annex?`<h2>Senarai murid tidak hadir</h2>${absenceTable}`:`<p class="print-note"><b>Senarai murid tidak hadir:</b> ${absentRows.length} murid. Lihat lampiran selepas laporan utama.</p>`}
+ ${!annex?`<p class="print-note"><b>Senarai murid tidak hadir:</b> Tiada.</p>`:`<p class="print-note"><b>Senarai murid tidak hadir:</b> ${absentRows.length} murid — lihat <b>Lampiran</b> (muka surat 2).</p>`}
  <section class="daily-report-print"><h2>Laporan Guru Bertugas Harian</h2>${report}</section>
+ ${isuPrint(d)}
  <section class="print-verification"><div class="print-sign-block"><p><b>Disediakan oleh:</b></p><div class="signature-space"></div><div class="signature-line"></div><b>${esc(dailyAuthor)}</b><div>Guru Bertugas PPKI</div><div>Tarikh: __________________</div></div></section>
  <p class="print-note">Nama penyedia mengikut jadual guru bertugas. Tandatangan fizikal diperlukan; cetakan bukan pengesahan digital.</p>
  <div class="print-foot">e-Kehadiran PPKI V2.8.0 · Ujian rintis · Dijana ${esc(created)} · Bukan rekod rasmi sekolah</div>`+
@@ -1160,7 +1183,7 @@ async function loadStaffAttendance(){
   staffList=k.data||[];staffDay=new Map((r.data||[]).map(x=>[String(x.kakitangan_id),x]));
   staffAvailable=true;staffLoadError='';staffDate=d;staffTest=test;staffDraft=new Map();
  }catch(e){staffAvailable=false;staffLoadError=e.message;staffList=[];staffDay=new Map();staffDraft=new Map();staffDate=''}
- renderStaffAttendance();
+ renderStaffAttendance();renderGuruKeluarAuto();
 }
 function canEditStaff(){
  const d=$('attendanceDate').value;
@@ -1238,19 +1261,58 @@ $('staffSave').onclick=async()=>{
 const STAFF_GROUPS=[['GURU','1. Guru'],['PPM','2. PPM']];
 function staffPrintSection(){
  if(!staffAvailable||!staffList.length)return '';
- const rows=STAFF_GROUPS.map(([kat,label])=>{
+ let bil=0;const sums=[];
+ const body=STAFF_GROUPS.map(([kat,label])=>{
   const list=staffList.filter(k=>(k.kategori||'GURU')===kat);if(!list.length)return '';
   const hadir=list.filter(k=>staffDay.get(String(k.id))?.status==='HADIR').length;
-  const absent=list.filter(k=>{const r=staffDay.get(String(k.id));return r&&r.status!=='HADIR'});
-  const pending=list.filter(k=>!staffDay.get(String(k.id)));
-  const notes=[...absent.map(k=>{const r=staffDay.get(String(k.id));return `${esc(k.nama)} — <b>${esc(STAFF_LABEL[r.status])}</b>${r.catatan?' ('+esc(r.catatan)+')':''}`}),
-   ...(pending.length?[`<i>Belum ditanda: ${pending.map(k=>esc(k.nama)).join(', ')}</i>`]:[])];
-  return `<tr><td><b>${esc(label)}</b></td><td>${hadir}/${list.length}</td><td>${notes.length?notes.join('<br>'):'✅ Semua hadir'}</td></tr>`;
+  sums.push(`<b>${esc(label.replace(/^\d+\.\s*/,''))}:</b> ${hadir}/${list.length}`);
+  const out=list.filter(k=>staffDay.get(String(k.id))?.status!=='HADIR');
+  const rows=out.map(k=>{const r=staffDay.get(String(k.id));bil++;return `<tr><td>${bil}</td><td>${esc(k.nama)}</td><td>${esc(k.jawatan)}</td><td>${r?`<b>${esc(STAFF_LABEL[r.status])}</b>${r.catatan?' — '+esc(r.catatan):''}`:'<i>Belum ditanda</i>'}</td></tr>`}).join('');
+  return `<tr class="grp"><td colspan="4">${esc(label)} — hadir ${hadir}/${list.length}${rows?'':' &nbsp;✅ Semua hadir'}</td></tr>`+rows;
  }).join('');
- return `<h2>Kehadiran Guru &amp; PPM${staffTest?' <small>(data ujian)</small>':''}</h2><table class="staff-print"><thead><tr><th style="width:16%">Kategori</th><th style="width:12%">Hadir</th><th>Tidak hadir / catatan</th></tr></thead><tbody>${rows}</tbody></table>`;
+ return `<h2>Kehadiran Guru &amp; PPM${staffTest?' <small>(data ujian)</small>':''}</h2><table class="staff-print"><thead><tr><th style="width:7%">Bil</th><th style="width:43%">Nama</th><th style="width:22%">Jawatan</th><th>Sebab / status</th></tr></thead><tbody>${body}</tbody></table>`;
+}
+function guruKeluarPrint(d){
+ const auto=autoGuruKeluar(d).map(x=>`${esc(x.nama)} — ${esc(x.status)}${x.catatan?' ('+esc(x.catatan)+')':''}`);
+ const extra=dailyReport?.tarikh===d&&dailyReport.guru_keluar?[esc(dailyReport.guru_keluar)]:[];
+ const all=[...auto,...extra];return all.length?all.join('<br>'):'Tiada';
+}
+function isuPrint(d){
+ const list=dailyReport?.tarikh===d&&Array.isArray(dailyReport.isu_murid)?dailyReport.isu_murid:[];
+ const rows=list.map((r,i)=>{const st=studentById(r.murid_id);return `<tr><td>${i+1}</td><td>${esc(st?.nama_murid||'Murid #'+r.murid_id)}</td><td>${esc(st?className(st.kelas_id):'—')}</td><td>${esc(ISU_JENIS[r.jenis]||r.jenis)}</td><td>${esc(r.sebab||'')}</td></tr>`}).join('');
+ return `<h2>Disiplin / masalah murid / murid sakit</h2>`+(rows?`<table><thead><tr><th style="width:7%">Bil</th><th style="width:38%">Nama murid</th><th style="width:20%">Kelas</th><th style="width:13%">Jenis</th><th>Sebab</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="print-note">Tiada.</p>');
 }
 // V2.4 — Stored daily duty report, restricted by database RLS to ADMIN / scheduled active duty teacher.
-const dailyFields=['dailySituasi','dailyKebersihan','dailyCatatan','dailyPulangAwal','dailyTindakan'];
+const dailyFields=['dailySituasi','dailyKebersihan','dailyCatatan','dailyPulangAwal','dailyGuruKeluar','dailyTindakan'];
+// V2.8 — disiplin / masalah / sakit (disimpan dalam laporan_guru_harian.isu_murid)
+const ISU_JENIS={DISIPLIN:'Disiplin',MASALAH:'Masalah',SAKIT:'Sakit'};
+let isuDraft=[];
+const DAY_NAMES=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
+function dayNameMY(v){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');if(!m)return '';return DAY_NAMES[new Date(Date.UTC(+m[1],+m[2]-1,+m[3])).getUTCDay()]}
+const studentById=id=>students.find(s=>String(s.id)===String(id))||sessionHistoryStudents.find(s=>String(s.id)===String(id));
+function renderIsuRows(){
+ const box=$('isuRows');if(!box)return;
+ const edit=canEditDaily()&&!dailySaving;
+ const opts=students.slice().sort((a,b)=>className(a.kelas_id).localeCompare(className(b.kelas_id))||a.nama_murid.localeCompare(b.nama_murid));
+ box.innerHTML=isuDraft.length?isuDraft.map((r,i)=>`<div class="isu-row"><select data-isu="${i}" data-k="murid_id" aria-label="Murid" ${edit?'':'disabled'}><option value="">— Pilih murid —</option>${opts.map(s=>`<option value="${esc(s.id)}"${String(s.id)===String(r.murid_id)?' selected':''}>${esc(s.nama_murid)} (${esc(className(s.kelas_id))})</option>`).join('')}</select>
+ <select data-isu="${i}" data-k="jenis" aria-label="Jenis" ${edit?'':'disabled'}>${Object.entries(ISU_JENIS).map(([k,v])=>`<option value="${k}"${r.jenis===k?' selected':''}>${v}</option>`).join('')}</select>
+ <input data-isu="${i}" data-k="sebab" maxlength="150" placeholder="Sebab ringkas" aria-label="Sebab" value="${esc(r.sebab||'')}" ${edit?'':'disabled'}>
+ <button class="ghost" type="button" data-isu-del="${i}" aria-label="Buang baris" ${edit?'':'disabled'}>✕</button></div>`).join(''):'<p class="muted small">Tiada murid dicatat.</p>';
+ $('isuAdd').disabled=!edit||isuDraft.length>=30;
+}
+function markDailyDirty(){dailyDirty=true;$('dailySaveStatus').textContent='Perubahan belum disimpan';$('dailySaveStatus').className='daily-status is-warn';}
+$('isuAdd').onclick=()=>{isuDraft.push({murid_id:'',jenis:'SAKIT',sebab:''});markDailyDirty();renderIsuRows()};
+$('isuRows').addEventListener('change',e=>{const el=e.target.closest('[data-isu]');if(!el)return;const r=isuDraft[+el.dataset.isu];if(!r)return;r[el.dataset.k]=el.dataset.k==='sebab'?el.value.trim():el.value;markDailyDirty()});
+$('isuRows').addEventListener('click',e=>{const b=e.target.closest('[data-isu-del]');if(!b)return;isuDraft.splice(+b.dataset.isuDel,1);markDailyDirty();renderIsuRows()});
+// Guru keluar automatik daripada status kakitangan pada tarikh yang sama
+function autoGuruKeluar(d){
+ if(!staffAvailable||staffDate!==d)return [];
+ return staffList.filter(k=>['URUSAN RASMI','KURSUS'].includes(staffDay.get(String(k.id))?.status)).map(k=>{const r=staffDay.get(String(k.id));return {nama:k.nama,status:STAFF_LABEL[r.status],catatan:r.catatan||''}});
+}
+function renderGuruKeluarAuto(){
+ const el=$('dailyGuruKeluarAuto');if(!el)return;const list=autoGuruKeluar(selectedDate());
+ el.textContent=list.length?'Automatik: '+list.map(x=>`${x.nama} — ${x.status}${x.catatan?' ('+x.catatan+')':''}`).join('; '):'Automatik: tiada guru berstatus Urusan rasmi / Kursus pada tarikh ini.';
+}
 function canEditDaily(){
   if(!user||!dailyReportAvailable||!validSessionDate(selectedDate()))return false;
   if(adminAllowed)return true;
@@ -1292,8 +1354,10 @@ function renderDailyForm(){
   $('dailyKebersihan').value=exists?(dailyReport.kebersihan||''):'';
   $('dailyCatatan').value=exists?(dailyReport.catatan||''):'';
   $('dailyPulangAwal').value=exists?(dailyReport.pulang_awal||''):'';
+  $('dailyGuruKeluar').value=exists?(dailyReport.guru_keluar||''):'';
+  isuDraft=exists&&Array.isArray(dailyReport.isu_murid)?dailyReport.isu_murid.map(x=>({...x})):[];renderIsuRows();renderGuruKeluarAuto();
   $('dailyTindakan').value=exists?(dailyReport.tindakan||''):'';
-  dailyFields.forEach(id=>$(id).disabled=!permitted||dailySaving);
+  dailyFields.forEach(id=>$(id).disabled=!permitted||dailySaving);renderIsuRows();
   $('saveDailyReport').disabled=!permitted||dailySaving;
   $('reloadDailyReport').disabled=!user||dailySaving;
   $('resetTrialDailyReport').classList.toggle('hidden',!canResetTrialDaily());
@@ -1307,7 +1371,7 @@ async function loadDailyReport(){
  if(!user){renderDailyForm();return;}
  try{
   const {data,error}=await sb.from('laporan_guru_harian')
-   .select('id,tarikh,keadaan_sesi,kebersihan,catatan,pulang_awal,tindakan,disediakan_oleh,updated_at')
+   .select('id,tarikh,keadaan_sesi,kebersihan,catatan,pulang_awal,guru_keluar,isu_murid,tindakan,disediakan_oleh,updated_at')
    .eq('tarikh',d).maybeSingle();
   if(sequence!==dailyFetchSerial||d!==selectedDate())return;
   if(error)throw error;
@@ -1326,14 +1390,16 @@ $('saveDailyReport').onclick=async()=>{
  if(!commitDateText('date'))return;
  const d=selectedDate();
  if(!canEditDaily())return dailyMsg('Anda tidak mempunyai kebenaran menyimpan laporan untuk tarikh ini.',true);
- const catatan=$('dailyCatatan').value.trim(),tindakan=$('dailyTindakan').value.trim(),pulang_awal=$('dailyPulangAwal').value.trim();
+ const catatan=$('dailyCatatan').value.trim(),tindakan=$('dailyTindakan').value.trim(),pulang_awal=$('dailyPulangAwal').value.trim(),guru_keluar=$('dailyGuruKeluar').value.trim();
+ const isu_murid=isuDraft.filter(r=>r.murid_id).map(r=>({murid_id:Number(r.murid_id),jenis:ISU_JENIS[r.jenis]?r.jenis:'MASALAH',sebab:String(r.sebab||'').trim().slice(0,150)}));
+ if(isuDraft.some(r=>!r.murid_id))return dailyMsg('Pilih murid bagi setiap baris disiplin / masalah / sakit, atau buang baris kosong.',true);
  const keadaan=$('dailySituasi').value,kebersihan=$('dailyKebersihan').value;
  if(!keadaan||!kebersihan||!catatan)return dailyMsg('Pilih kedua-dua penilaian dan isi catatan harian sebelum menyimpan.',true);
- if(catatan.length>1000||tindakan.length>1000||pulang_awal.length>1000)return dailyMsg('Catatan maksimum 1,000 aksara setiap ruangan.',true);
+ if(catatan.length>1000||tindakan.length>1000||pulang_awal.length>1000||guru_keluar.length>1000)return dailyMsg('Catatan maksimum 1,000 aksara setiap ruangan.',true);
  if(!confirm('Simpan Laporan Guru Bertugas Harian untuk '+showDateMY(d)+' dalam Supabase?'))return;
  dailySaving=true;$('saveDailyReport').disabled=true;
  try{
-  const values={keadaan_sesi:keadaan,kebersihan,catatan,pulang_awal,tindakan:tindakan||null};
+  const values={keadaan_sesi:keadaan,kebersihan,catatan,pulang_awal,guru_keluar,isu_murid,tindakan:tindakan||null};
   let result;
   if(dailyReport?.id&&dailyReport.tarikh===d){
    result=await sb.from('laporan_guru_harian').update(values).eq('id',dailyReport.id)
