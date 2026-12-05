@@ -421,6 +421,9 @@ footer{padding-top:16px;text-align:center}
 .admin-menu button{min-height:76px;font-weight:700;border:1px solid #cfe0ef;background:#f5f9fd;border-radius:14px;color:#163e6b}
 .admin-back{margin:0 0 10px}
 header.top{min-height:0!important;display:block!important}
+header.top.has-photo{background-size:cover!important;background-position:center 72%!important;background-repeat:no-repeat!important;padding-bottom:6px}
+header.top.has-photo .hero-identity{background:transparent!important;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+header.top.has-photo{padding:0!important}
 header.top .hero-identity{min-height:0!important}
 #dashboard>.grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px}
 @media(max-width:560px){#dashboard>.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
@@ -1573,7 +1576,8 @@ $('dashDuty').onclick=()=>openTab('duty');
 $('dashStaff').onclick=()=>{openTab('attendance');setTimeout(()=>$('staffCard')?.scrollIntoView({behavior:'smooth',block:'start'}),50)};
 document.querySelectorAll('[data-admin-back]').forEach(b=>b.onclick=()=>$('adminHubNav').click());
 // V2.8 — pindahkan gambar sekolah ke dalam Maklumat; takwim & pengetua ke panel ADMIN
-{const ph=document.querySelector('header.top .hero-photo');if(ph)$('infoMore').appendChild(ph);
+{const ph=document.querySelector('header.top .hero-photo'),src=ph?.querySelector('img')?.src;
+ if(src){const h=document.querySelector('header.top');h.style.backgroundImage=`linear-gradient(100deg,rgba(14,52,98,.93) 0%,rgba(16,70,125,.82) 45%,rgba(20,110,140,.55) 100%),url("${src}")`;h.classList.add('has-photo');ph.remove();}
  const rc=$('rosterMode').closest('.card'),dc=document.querySelector('#dashboard>.card');
  if(rc&&dc&&rc!==dc){const w=document.createElement('div');w.className='roster-in-date';while(rc.firstChild)w.appendChild(rc.firstChild);dc.appendChild(w);rc.remove();}
  const host=$('adminSettingsHost');host.appendChild($('calendarPanel'));host.appendChild($('principalSettings'));}
