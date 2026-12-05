@@ -1728,6 +1728,7 @@ $('officialRosterRows').onclick=async e=>{
 // V2.5: Laporan mingguan/bulanan. Ringkasan hanya daripada tarikh yang benar-benar
 // mempunyai rekod; hari tanpa rekod TIDAK dianggap sebagai murid tidak hadir.
 const periodFieldIds=['periodPrepared','periodPreparedRole','periodReviewer','periodReviewerRole','periodNotes','periodActions'];
+let periodStaff={list:[],rows:[],ok:false,test:true};
 let periodReport=null,periodRows=[],periodDailyRows=[],periodAvailable=false,periodDirty=false,periodSaving=false,periodLoaded=false,periodSerial=0;
 let previousPeriodType='MINGGUAN';
 const pad2=x=>String(x).padStart(2,'0');
@@ -1921,7 +1922,7 @@ function renderPeriodSummary(){
   p.rosterMismatch?`${p.rosterMismatch} catatan tidak sepadan dengan penempatan aktif`:null].filter(Boolean);
  el.innerHTML=`<div><b>Peratus Kehadiran PPKI:</b> ${esc(rate)} ${p.complete?'✅ LENGKAP':'⚠️ DRAF — belum boleh disahkan'}</div>
  <div><b>Catatan hadir:</b> ${p.group.hadir} · <b>Catatan tidak hadir:</b> ${p.group.tidak} · <b>Jumlah catatan kehadiran:</b> ${total}</div>
- <div class="muted small"><b>Hari persekolahan disahkan:</b> ${p.schoolDays.length} · <b>Hari mempunyai data:</b> ${p.recordedDays.length} daripada ${p.schoolDays.length} · <b>Kehadiran sepatutnya:</b> ${p.expected||'—'} · <b>Catatan pada hari sekolah:</b> ${p.schoolRows.length}. ${esc(warnings.join('; ')||'Takwim disemak; pastikan perubahan penempatan murid dalam tempoh juga disahkan ADMIN.')}</div>`+
+ <div class="muted small"><b>Hari persekolahan disahkan:</b> ${p.schoolDays.length} · <b>Hari mempunyai data:</b> ${p.recordedDays.length} daripada ${p.schoolDays.length} · <b>Kehadiran sepatutnya:</b> ${p.expected||'—'} · <b>Catatan pada hari sekolah:</b> ${p.schoolRows.length}. ${esc(warnings.join('; ')||'Takwim disemak; pastikan perubahan penempatan murid dalam tempoh juga disahkan ADMIN.')}</div>`+periodStaffScreenHtml(info,p.schoolDays)+
  (p.group.byDate.length?`<div class="tablewrap"><table><thead><tr><th>Tarikh catatan</th><th>Hadir</th><th>Tidak hadir</th><th>Jumlah catatan</th></tr></thead><tbody>${p.group.byDate.map(d=>`<tr><td>${esc(showDateMY(d.tarikh))}</td><td>${d.hadir}</td><td>${d.tidak}</td><td>${d.hadir+d.tidak}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Tiada catatan kehadiran dalam tempoh ini.</p>');
 }
 
@@ -2011,6 +2012,16 @@ async function loadPeriodReport(){
   if(serial!==periodSerial||info.start!==currentPeriodInfo()?.start||info.jenis!==currentPeriodInfo()?.jenis)return;
   if(calendarResult.error){schoolCalendarError='Takwim belum tersedia: '+calendarResult.error.message;schoolCalendarRows=[];schoolCalendarLoaded=false;}
   else{schoolCalendarRows=calendarResult.data||[];schoolCalendarError='';schoolCalendarLoaded=true;}
+  try{
+   const test=staffTestMode();
+   const [kl,kr]=await Promise.all([
+    sb.from('kakitangan').select('id,nama,jawatan,susunan').eq('aktif',true).order('susunan').limit(50),
+    sb.from('kehadiran_kakitangan').select('kakitangan_id,tarikh,status,catatan').eq('ujian',test).gte('tarikh',info.start).lte('tarikh',info.end).order('tarikh').limit(2000)
+   ]);
+   if(kl.error)throw kl.error;if(kr.error)throw kr.error;
+   periodStaff={list:kl.data||[],rows:kr.data||[],ok:true,test};
+  }catch(e){periodStaff={list:[],rows:[],ok:false,test:true,error:e.message}}
+  if(serial!==periodSerial)return;
   periodRows=rows;periodDailyRows=daily.data||[];periodLoaded=true;
   renderPeriodReport();periodMessage(record?'Laporan berkala berjaya dimuatkan.':'Belum ada laporan berkala disimpan untuk tempoh ini.');
  }catch(e){if(serial!==periodSerial)return;periodRows=[];periodDailyRows=[];periodLoaded=false;periodAvailable=false;renderPeriodReport();
@@ -2070,6 +2081,50 @@ $('savePeriodReport').onclick=async()=>{
   }
   $('savePeriodReport').disabled=!permitted;}else renderPeriodReport();}
 };
+// V2.8 — Rumusan kehadiran Guru & PPM bagi tempoh: senaraikan yang tidak hadir sahaja.
+function periodStaffSummary(info,schoolDays){
+ if(!periodStaff.ok||!periodStaff.list.length)return null;
+ const monthly=info.jenis==='BULANAN',days=(schoolDays||[]).slice().sort();
+ const ids=new Set(periodStaff.list.map(k=>String(k.id)));
+ const rows=periodStaff.rows.filter(r=>ids.has(String(r.kakitangan_id))&&(!days.length||days.includes(r.tarikh)));
+ const byKey=new Set(rows.map(r=>r.kakitangan_id+'|'+r.tarikh));
+ const incompleteDays=days.filter(d=>periodStaff.list.some(k=>!byKey.has(k.id+'|'+d)));
+ const absent=rows.filter(r=>r.status!=='HADIR');
+ const people=periodStaff.list.map(k=>{
+  const mine=absent.filter(r=>String(r.kakitangan_id)===String(k.id));
+  const counts={};mine.forEach(r=>counts[r.status]=(counts[r.status]||0)+1);
+  return {k,mine,counts};
+ }).filter(x=>x.mine.length);
+ return {monthly,days,rows,absent,people,incompleteDays,label:monthly?'bulan':'minggu'};
+}
+function periodStaffScreenHtml(info,schoolDays){
+ const s=periodStaffSummary(info,schoolDays);
+ if(!s)return '';
+ const head='<div style="margin-top:8px"><b>👥 Kehadiran Guru &amp; PPM:</b> ';
+ const pending=s.incompleteDays.length?` <span class="muted small">(⏳ ${s.incompleteDays.length} hari belum lengkap: ${s.incompleteDays.map(showDateMY).map(esc).join(', ')})</span>`:'';
+ if(!s.absent.length)return head+(s.rows.length?`semua hadir sepanjang ${s.label} ini.`:'belum ada rekod.')+pending+'</div>';
+ return head+s.people.map(x=>`${esc(x.k.nama)} — ${Object.entries(x.counts).map(([st,n])=>esc(STAFF_LABEL[st])+' '+n+' hari').join(', ')}`).join('; ')+pending+'</div>';
+}
+function periodStaffPrintHtml(info,schoolDays){
+ const s=periodStaffSummary(info,schoolDays);
+ if(!s)return '';
+ const tag=periodStaff.test?' <i>(data ujian)</i>':'';
+ const pending=s.incompleteDays.length?`<p class="attendance-draft">⏳ Rekod kakitangan belum lengkap pada ${s.incompleteDays.length} hari sekolah: ${s.incompleteDays.map(showDateMY).map(esc).join(', ')}</p>`:'';
+ if(!s.rows.length)return `<h2>Kehadiran Guru &amp; PPM</h2><p class="print-note">Tiada rekod kehadiran kakitangan dalam tempoh ini.${tag}</p>`;
+ if(!s.absent.length)return `<h2>Kehadiran Guru &amp; PPM</h2><p class="print-note">✅ <b>Semua kakitangan hadir sepanjang ${s.label} ini</b> (${periodStaff.list.length} kakitangan).${tag}</p>${pending}`;
+ let table;
+ if(s.monthly){
+  const cols=STAFF_STATUS.filter(st=>st!=='HADIR'&&s.people.some(x=>x.counts[st]));
+  table=`<table><thead><tr><th style="width:40%">Nama</th>${cols.map(c=>`<th>${esc(STAFF_LABEL[c])}</th>`).join('')}<th>Jumlah hari</th></tr></thead><tbody>${s.people.map(x=>`<tr><td>${esc(x.k.nama)}</td>${cols.map(c=>`<td>${x.counts[c]||'—'}</td>`).join('')}<td><b>${x.mine.length}</b></td></tr>`).join('')}</tbody></table>`;
+ }else{
+  table=`<table><thead><tr><th style="width:36%">Nama</th><th>Status</th><th>Tarikh</th><th>Catatan</th></tr></thead><tbody>${s.people.flatMap(x=>{
+   const groups=new Map();x.mine.forEach(r=>{const g=groups.get(r.status)||{d:[],n:[]};g.d.push(r.tarikh);if(r.catatan)g.n.push(r.catatan);groups.set(r.status,g)});
+   return [...groups].map(([st,g])=>`<tr><td>${esc(x.k.nama)}</td><td>${esc(STAFF_LABEL[st])}</td><td>${g.d.map(d=>esc(showDateMY(d).slice(0,5))).join(', ')}</td><td>${esc([...new Set(g.n)].join('; '))}</td></tr>`);
+  }).join('')}</tbody></table>`;
+ }
+ const others=periodStaff.list.length-s.people.length;
+ return `<h2>Kehadiran Guru &amp; PPM</h2><p class="print-note">${s.people.length} kakitangan tidak hadir sekurang-kurangnya sehari; ${others} lagi hadir sepanjang ${s.label} ini.${tag}</p>${table}${pending}`;
+}
 function buildPeriodicPrintable(options={}){
  const draftPreview=options.draftPreview===true;
  const info=currentPeriodInfo();
@@ -2127,6 +2182,7 @@ function buildPeriodicPrintable(options={}){
  ${monthly?'<p class="print-note">* Peratus mingguan dipaparkan selepas takwim dan semua kehadiran tempoh disahkan.</p>':''}
  ${!monthly?`<h2>Catatan harian guru bertugas</h2>${dailyNotes?`<table><thead><tr><th style="width:18%">Tarikh</th><th style="width:16%">Keadaan</th><th style="width:16%">Kebersihan</th><th>Catatan</th></tr></thead><tbody>${dailyNotes}</tbody></table>`:'<p>Tiada catatan harian dalam tempoh.</p>'}`:
  `<p class="print-note"><b>Rujukan laporan harian:</b> ${periodDailyRows.length} catatan harian tersimpan dalam tempoh. Butiran lengkap boleh disemak dalam Laporan Harian.</p>`}
+ ${periodStaffPrintHtml(info,p.schoolDays)}
  <section class="period-print-notes"><h2>Rumusan ${esc(info.jenis.toLowerCase())}</h2><p>${esc(r.catatan||'Tiada rumusan')}</p><h2>Isu dan tindakan susulan</h2><p>${esc(r.tindakan||'Tiada catatan.')}</p></section>`+
  signatures+
  `<p class="print-note"><b>Semakan:</b> ${monthly?'Laporan bulanan dicetak oleh ADMIN. Pengesah ialah Pengetua yang ditetapkan untuk sesi ini.':'Penyedia ialah guru bertugas mengikut jadual mingguan.'} Tandatangan fizikal diperlukan. Dokumen belum menjadi pengesahan digital.</p>
