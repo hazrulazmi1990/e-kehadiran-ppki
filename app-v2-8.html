@@ -481,7 +481,7 @@ footer{padding-top:16px;text-align:center}
     <div class="field"><label for="periodPreparedRole">Jawatan</label>
       <select id="periodPreparedRole">
         <option value="">— Pilih jawatan —</option>
-        <option>Guru Bertugas PPKI</option><option>Guru Kelas</option>
+        <option>Guru Bertugas PPKI</option><option>Guru PPKI</option><option>Guru Kelas</option>
         <option>Penyelaras PPKI</option><option>Penolong Kanan Pendidikan Khas</option>
         <option>Penolong Kanan HEM</option><option>Pengetua</option>
       </select>
@@ -2065,17 +2065,17 @@ function renderPeriodReport(){
    ` Penyemak lalai: ${officialVerifier.nama_guru} (${weeklyVerifierRole}). Tandatangan fizikal masih diperlukan.`:
    ' ⚠️ Penolong Kanan Pendidikan Khas belum ditemui dalam senarai guru aktif. Hubungi ADMIN untuk semakan.';
  }
-  $('periodPreparedRole').value=info?.jenis==='MINGGUAN'?'Guru Bertugas PPKI':
-   (saved?periodReport.jawatan_disediakan:'Penyelaras PPKI');
+  // V2.8: penyedia laporan bulanan sentiasa "Guru PPKI"
+  $('periodPreparedRole').value=info?.jenis==='MINGGUAN'?'Guru Bertugas PPKI':'Guru PPKI';
  $('periodReviewerRole').value=saved?periodReport.jawatan_disemak:
   (officialVerifier?weeklyVerifierRole:'');
  $('periodNotes').value=saved?periodReport.catatan||'':'';
  $('periodActions').value=saved?periodReport.tindakan||'':'';
  for(const id of periodFieldIds)$(id).disabled=!allowed||periodSaving;
   // Nama penyedia mingguan ditentukan oleh jadual, bukan pilihan pengguna.
+  $('periodPreparedRole').disabled=true;
   if(info?.jenis==='MINGGUAN'){
    $('periodPrepared').disabled=true;
-   $('periodPreparedRole').disabled=true;
   }else if(allowed&&!adminAllowed)$('periodPrepared').disabled=true;
  // Guru tidak boleh menukar nama/jawatan penyemak mingguan; ADMIN boleh buat pindaan.
  if(info?.jenis==='MINGGUAN'&&!adminAllowed){
@@ -2204,7 +2204,7 @@ $('savePeriodReport').onclick=async()=>{
   if(!result.data?.length)throw Error('Tiada rekod berubah. Semak RLS atau muat semula kerana ada perubahan pada peranti lain.');
   periodDirty=false;periodSaving=false;await loadPeriodReport();periodMessage('Laporan berkala berjaya disimpan ke Supabase.');
  }catch(e){saveFailed=true;periodMessage('Tidak dapat menyimpan laporan: '+e.message,true)}
- finally{periodSaving=false;if(saveFailed){const permitted=canSavePeriod();for(const id of periodFieldIds)$(id).disabled=!permitted; $('periodPrepared').disabled=!permitted||!adminAllowed;
+ finally{periodSaving=false;if(saveFailed){const permitted=canSavePeriod();for(const id of periodFieldIds)$(id).disabled=!permitted;$('periodPreparedRole').disabled=true; $('periodPrepared').disabled=!permitted||!adminAllowed;
   if(currentPeriodInfo()?.jenis==='MINGGUAN'&&!adminAllowed){
    $('periodReviewer').disabled=true;$('periodReviewerRole').disabled=true;
   }
@@ -2331,7 +2331,7 @@ function buildPeriodicPrintable(options={}){
   `<h2>Ringkasan mengikut tarikh direkodkan</h2><table><thead><tr><th>Tarikh</th><th>Hadir</th><th>Tidak hadir</th><th>Jumlah catatan</th></tr></thead><tbody>${dayRows||'<tr><td colspan="4">Tiada rekod.</td></tr>'}</tbody></table>`;
  const dailyNotes=periodDailyRows.filter(x=>x.catatan||x.pengumuman).map(x=>`<tr><td>${esc(showDateMY(x.tarikh))}</td><td>${esc(x.catatan||'—')}</td><td>${esc(x.pengumuman||'—')}</td></tr>`).join('');
  const signatures=`<section class="period-signatures ${monthly?'period-signatures-3':''}">
-  <div><b>Disediakan oleh:</b><div class="signature-space"></div><div class="signature-line"></div><b>${esc(prepared)}</b><div>${esc(r.jawatan_disediakan)}</div><div>Tarikh: ______________</div></div>
+  <div><b>Disediakan oleh:</b><div class="signature-space"></div><div class="signature-line"></div><b>${esc(prepared)}</b><div>${esc(monthly?'Guru PPKI':r.jawatan_disediakan)}</div><div>Tarikh: ______________</div></div>
   <div><b>Disemak oleh:</b><div class="signature-space"></div><div class="signature-line"></div><b>${esc(reviewer)}</b><div>${esc(r.jawatan_disemak)}</div><div>Tarikh: ______________</div></div>
   ${monthly?`<div><b>Disahkan oleh:</b><div class="signature-space"></div><div class="signature-line"></div><b>${esc(principal)}</b><div>Pengetua SMK Redang Panjang</div><div>Tarikh: ______________</div></div>`:''}
  </section>`;
