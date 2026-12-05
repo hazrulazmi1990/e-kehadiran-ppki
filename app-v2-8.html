@@ -385,6 +385,24 @@ footer{padding-top:16px;text-align:center}
  .print-sheet .print-verification .signature-space{height:18pt!important}
  .print-sheet .print-meta{margin-bottom:2pt!important}
 }
+
+/* V2.8 — lampiran analisis kehadiran bulanan (landscape) */
+@page lampiranMelintang{size:A4 landscape;margin:8mm 8mm}
+.annex-month{page:lampiranMelintang;break-before:page;page-break-before:always}
+.annex-month h2{text-align:center;font:bold 11pt Arial,sans-serif!important;margin:0!important;border:0!important}
+.annex-month .am-sub{text-align:center;font:bold 9.5pt Arial,sans-serif;margin:1pt 0 5pt}
+.annex-month table{width:100%;border-collapse:collapse;table-layout:fixed;font:6.8pt Arial,sans-serif}
+.annex-month th,.annex-month td{border:0.6pt solid #555!important;padding:1.2pt 1pt!important;text-align:center!important;vertical-align:middle!important;overflow:hidden}
+.annex-month td.nm{text-align:left!important;padding-left:3pt!important;white-space:nowrap;text-overflow:ellipsis}
+.annex-month .off{background:#cfcfcf!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.annex-month .tidak{font-weight:bold;color:#a11!important}
+.annex-month thead th{white-space:nowrap;font-size:6.2pt;letter-spacing:-.2pt}
+.annex-month thead th[colspan],.annex-month thead tr:nth-child(2) th{white-space:normal}
+.annex-month tr.sum td{font-weight:bold;background:#f1f1f1!important}
+.annex-month .am-analisis{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin-top:5pt;font:7.5pt Arial,sans-serif}
+.annex-month .am-analisis div{border:0.6pt solid #555;padding:3pt;text-align:center;box-sizing:border-box;min-width:0}
+.annex-month .am-analisis b{display:block;font-size:9pt}
+.annex-month .am-note{font:6.8pt Arial,sans-serif;margin-top:3pt}
 </style><meta name="theme-color" content="#123e70"/><meta name="application-name" content="e-Kehadiran PPKI"/><meta name="mobile-web-app-capable" content="yes"/><link rel="manifest" href="./e_kehadiran_manifest.webmanifest"/><link rel="icon" type="image/svg+xml" href="./pwa-icon.svg"/></head><body>
 <main class="shell">
 <header class="top" aria-label="Identiti e-Kehadiran PPKI SMK Redang Panjang">
@@ -1821,6 +1839,7 @@ $('officialRosterRows').onclick=async e=>{
 // mempunyai rekod; hari tanpa rekod TIDAK dianggap sebagai murid tidak hadir.
 const periodFieldIds=['periodPrepared','periodPreparedRole','periodReviewer','periodReviewerRole','periodNotes','periodActions'];
 let periodStaff={list:[],rows:[],ok:false,test:true};
+let periodPrior={absent:new Map(),schoolDays:0,ok:false};
 let periodReport=null,periodRows=[],periodDailyRows=[],periodAvailable=false,periodDirty=false,periodSaving=false,periodLoaded=false,periodSerial=0;
 let previousPeriodType='MINGGUAN';
 const pad2=x=>String(x).padStart(2,'0');
@@ -2113,6 +2132,24 @@ async function loadPeriodReport(){
    if(kl.error)throw kl.error;if(kr.error)throw kr.error;
    periodStaff={list:kl.data||[],rows:kr.data||[],ok:true,test};
   }catch(e){periodStaff={list:[],rows:[],ok:false,test:true,error:e.message}}
+  periodPrior={absent:new Map(),schoolDays:0,ok:false};
+  if(info.jenis==='BULANAN'&&info.start>`${info.sesi}-01-01`){
+   try{
+    const prevEnd=new Date(Date.parse(info.start+'T00:00:00Z')-86400000).toISOString().slice(0,10),from=`${info.sesi}-01-01`;
+    const absent=new Map();
+    if(ids.length){
+     for(let offset=0;offset<20000;offset+=1000){
+      const {data,error}=await sb.from('kehadiran').select('murid_id').in('murid_id',ids).eq('status','TIDAK HADIR')
+       .gte('tarikh',from).lte('tarikh',prevEnd).order('id',{ascending:true}).range(offset,offset+999);
+      if(error)throw error;(data||[]).forEach(r=>absent.set(String(r.murid_id),(absent.get(String(r.murid_id))||0)+1));
+      if((data||[]).length<1000)break;
+     }
+    }
+    const cal=await sb.from('kalendar_persekolahan').select('tarikh').eq('sesi',info.sesi).eq('jenis','SEKOLAH').gte('tarikh',from).lte('tarikh',prevEnd).limit(400);
+    if(cal.error)throw cal.error;
+    periodPrior={absent,schoolDays:(cal.data||[]).length,ok:true};
+   }catch(e){periodPrior={absent:new Map(),schoolDays:0,ok:false,error:e.message}}
+  }else if(info.jenis==='BULANAN')periodPrior={absent:new Map(),schoolDays:0,ok:true};
   if(serial!==periodSerial)return;
   periodRows=rows;periodDailyRows=daily.data||[];periodLoaded=true;
   renderPeriodReport();periodMessage(record?'Laporan berkala berjaya dimuatkan.':'Belum ada laporan berkala disimpan untuk tempoh ini.');
@@ -2215,6 +2252,47 @@ function periodStaffPrintHtml(info,schoolDays){
  }).join('');
  return `<h2>Kehadiran Guru &amp; PPM${tag}</h2><table class="staff-print"><thead><tr><th style="width:16%">Kategori</th><th style="width:14%">Hadir penuh</th><th>Tidak hadir / catatan</th></tr></thead><tbody>${rows}</tbody></table>${pending}`;
 }
+// V2.8 — Lampiran Analisis Kehadiran Murid (bulanan), satu kelas satu muka surat
+const BULAN_MY=['JANUARI','FEBRUARI','MAC','APRIL','MEI','JUN','JULAI','OGOS','SEPTEMBER','OKTOBER','NOVEMBER','DISEMBER'];
+function monthlyAnnex(info,p){
+ const [y,m]=info.start.split('-').map(Number),nDays=new Date(Date.UTC(y,m,0)).getUTCDate();
+ const dates=Array.from({length:nDays},(_,i)=>`${y}-${String(m).padStart(2,'0')}-${String(i+1).padStart(2,'0')}`);
+ const school=new Set(p.schoolDays),nSchool=p.schoolDays.length;
+ const rec=new Map(periodRows.map(r=>[r.murid_id+'|'+r.tarikh,r.status]));
+ const colw=`<col style="width:2.5%"><col style="width:15%">${dates.map(()=>'<col>').join('')}<col style="width:5.5%"><col style="width:4%"><col style="width:4%"><col style="width:4%">`;
+ return classes.map(c=>{
+  const members=p.roster.filter(s=>String(s.kelas_id)===String(c.id)).sort((a,b)=>a.nama_murid.localeCompare(b.nama_murid));
+  if(!members.length)return '';
+  const dayH=dates.map(d=>`<th rowspan="2" class="${school.has(d)?'':'off'}">${d.slice(8)}</th>`).join('');
+  let totH=0,totT=0;const perDay=dates.map(()=>({h:0,t:0}));
+  const body=members.map((s,i)=>{
+   let h=0,t=0;
+   const cells=dates.map((d,j)=>{
+    if(!school.has(d))return '<td class="off"></td>';
+    const st=rec.get(s.id+'|'+d);
+    if(st==='HADIR'){h++;perDay[j].h++;return '<td>/</td>'}
+    if(st==='TIDAK HADIR'){t++;perDay[j].t++;return '<td class="tidak">0</td>'}
+    return '<td></td>';
+   }).join('');
+   totH+=h;totT+=t;
+   const lalu=periodPrior.ok?(periodPrior.absent.get(String(s.id))||0):null;
+   return `<tr><td>${i+1}</td><td class="nm">${esc(s.nama_murid)}</td>${cells}<td><b>${h}/${nSchool}</b></td><td>${t}</td><td>${lalu??'—'}</td><td><b>${lalu==null?'—':lalu+t}</b></td></tr>`;
+  }).join('');
+  const sumRow=(label,fn,total)=>`<tr class="sum"><td colspan="2">${label}</td>${dates.map((d,j)=>school.has(d)?`<td>${fn(j)}</td>`:'<td class="off"></td>').join('')}<td>${total}</td><td colspan="3"></td></tr>`;
+  const expected=members.length*nSchool;
+  const pct=expected?(100*totH/expected).toFixed(1)+'%':'—',avg=nSchool?(totH/nSchool).toFixed(2):'—';
+  const soFar=periodPrior.ok?periodPrior.schoolDays+nSchool:null;
+  return `<section class="annex-month"><h2>LAMPIRAN — ANALISIS KEHADIRAN MURID</h2><p class="am-sub">${esc(c.nama_kelas)} · ${BULAN_MY[m-1]} ${y}</p>
+  <table><colgroup>${colw}</colgroup><thead><tr><th rowspan="2">Bil</th><th rowspan="2">Nama murid</th>${dayH}<th rowspan="2">Jumlah hadir</th><th colspan="3">Jumlah tidak hadir</th></tr>
+  <tr><th>Bulan ini</th><th>Bulan lalu</th><th>Akhir bulan</th></tr></thead>
+  <tbody>${body}
+  ${sumRow('Jumlah murid hadir',j=>perDay[j].h,totH)}
+  ${sumRow('Jumlah murid tidak hadir',j=>perDay[j].t,totT)}
+  ${sumRow('Jumlah kehadiran sepatutnya',()=>members.length,expected)}</tbody></table>
+  <div class="am-analisis"><div>Peratus kedatangan<b>${pct}</b></div><div>Purata kedatangan harian<b>${avg}</b></div><div>Bil. murid<b>${members.length}</b></div><div>Hari belajar bulan ini<b>${nSchool}</b></div><div>Hari belajar setakat ini<b>${soFar??'—'}</b></div></div>
+  <p class="am-note"><b>Petunjuk:</b> / hadir · 0 tidak hadir · kosong belum ditanda · kotak kelabu: hujung minggu / cuti. Bulan lalu = jumlah tidak hadir dari awal sesi ${esc(info.sesi)} hingga akhir bulan lepas.${periodStaff.test?' · DATA UJIAN':''}</p></section>`;
+ }).join('');
+}
 function buildPeriodicPrintable(options={}){
  const draftPreview=options.draftPreview===true;
  const info=currentPeriodInfo();
@@ -2273,7 +2351,8 @@ function buildPeriodicPrintable(options={}){
  <section class="period-print-notes"><h2>Rumusan ${esc(info.jenis.toLowerCase())}</h2><p>${esc(r.catatan||'Tiada rumusan')}</p><h2>Isu dan tindakan susulan</h2><p>${esc(r.tindakan||'Tiada catatan.')}</p></section>`+
  signatures+
  `<p class="print-note"><b>Semakan:</b> ${monthly?'Laporan bulanan dicetak oleh ADMIN. Pengesah ialah Pengetua yang ditetapkan untuk sesi ini.':'Penyedia ialah guru bertugas mengikut jadual mingguan.'} Tandatangan fizikal diperlukan. Dokumen belum menjadi pengesahan digital.</p>
- <div class="print-foot">e-Kehadiran PPKI V2.8.0 · Ujian rintis · Dijana ${esc(created)} · Bukan rekod rasmi sekolah</div>`;
+ <div class="print-foot">e-Kehadiran PPKI V2.8.0 · Ujian rintis · Dijana ${esc(created)} · Bukan rekod rasmi sekolah</div>`+
+ (monthly?monthlyAnnex(info,p):'');
 }
 $('printPeriodReport').onclick=()=>{
  const info=currentPeriodInfo();if(!user||!periodLoaded||!info||!periodReport||!getPeriodGroup().total)return periodMessage('Cetakan memerlukan laporan tersimpan dan sekurang-kurangnya satu rekod kehadiran.',true);
