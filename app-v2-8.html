@@ -2069,7 +2069,9 @@ function renderPeriodReport(){
   $('periodPreparedRole').value=info?.jenis==='MINGGUAN'?'Guru Bertugas PPKI':'Guru PPKI';
  $('periodReviewerRole').value=saved?periodReport.jawatan_disemak:
   (officialVerifier?weeklyVerifierRole:'');
- $('periodNotes').value=saved?periodReport.catatan||'':'';
+ const autoDraft=!saved&&info?.jenis==='MINGGUAN'&&allowed?weeklyDraftNotes():'';
+ $('periodNotes').value=saved?periodReport.catatan||'':autoDraft;
+ if(autoDraft)$('periodAccess').textContent+=' ✏️ Draf rumusan diisi automatik daripada catatan Peristiwa / program harian. Semak, ringkaskan dan simpan.';
  $('periodActions').value=saved?periodReport.tindakan||'':'';
  for(const id of periodFieldIds)$(id).disabled=!allowed||periodSaving;
   // Nama penyedia mingguan ditentukan oleh jadual, bukan pilihan pengguna.
@@ -2293,6 +2295,13 @@ function monthlyAnnex(info,p){
   <p class="am-note"><b>Petunjuk:</b> / hadir · 0 tidak hadir · kosong belum ditanda · kotak kelabu: hujung minggu / cuti. Bulan lalu = jumlah tidak hadir dari awal sesi ${esc(info.sesi)} hingga akhir bulan lepas.${periodStaff.test?' · DATA UJIAN':''}</p></section>`;
  }).join('');
 }
+// V2.8 — draf Rumusan mingguan daripada catatan Peristiwa / program harian
+function weeklyDraftNotes(){
+ const rows=periodDailyRows.filter(x=>String(x.catatan||'').trim());
+ if(!rows.length)return '';
+ let out='Peristiwa / program minggu ini:\n'+rows.map(x=>`- ${showDateMY(x.tarikh).slice(0,5)} (${dayNameMY(x.tarikh)}): ${String(x.catatan).trim().replace(/\s+/g,' ')}`).join('\n');
+ return out.length>1500?out.slice(0,1497)+'...':out;
+}
 function buildPeriodicPrintable(options={}){
  const draftPreview=options.draftPreview===true;
  const info=currentPeriodInfo();
@@ -2346,7 +2355,7 @@ function buildPeriodicPrintable(options={}){
  <tfoot><tr><th>KESELURUHAN PPKI</th><th>${countedHadir}</th><th>${countedTidak}</th><th>${p.expected||'—'}</th><th>${esc(rate)}</th></tr></tfoot></table>
  ${breakdownHtml}
  ${monthly?'<p class="print-note">* Peratus mingguan dipaparkan selepas takwim dan semua kehadiran tempoh disahkan.</p>':''}
- ${!monthly?`<h2>Catatan harian guru bertugas</h2>${dailyNotes?`<table><thead><tr><th style="width:16%">Tarikh</th><th>Peristiwa / program</th><th style="width:34%">Pengumuman / makluman</th></tr></thead><tbody>${dailyNotes}</tbody></table>`:'<p>Tiada catatan harian dalam tempoh.</p>'}`:
+ ${!monthly?'':
  `<p class="print-note"><b>Rujukan laporan harian:</b> ${periodDailyRows.length} catatan harian tersimpan dalam tempoh. Butiran lengkap boleh disemak dalam Laporan Harian.</p>`}
  <section class="period-print-notes"><h2>Rumusan ${esc(info.jenis.toLowerCase())}</h2><p>${esc(r.catatan||'Tiada rumusan')}</p><h2>Isu dan tindakan susulan</h2><p>${esc(r.tindakan||'Tiada catatan.')}</p></section>`+
  signatures+
