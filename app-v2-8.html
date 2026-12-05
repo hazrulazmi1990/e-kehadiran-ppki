@@ -933,6 +933,7 @@ async function loadStaff(){
   ]);
   if(g.error)throw g.error;if(t.error)throw t.error;
   staff=g.data||[];dutySchedule=t.data||[];
+  try{const pk=await sb.from('kakitangan').select('guru_id').eq('aktif',true).ilike('jawatan','PK Pendidikan Khas%').not('guru_id','is',null).limit(1);weeklyVerifierGuruId=pk.error?null:(pk.data?.[0]?.guru_id??null)}catch(e){weeklyVerifierGuruId=null}
   renderDuty();renderReport();renderTeacherAdmin();renderStaffAttendance();if(!dailyDirty)renderDailyForm();if(periodAvailable&&!periodDirty)renderPeriodReport();
  }catch(e){staff=[];dutySchedule=[];renderDuty();notify('Gagal memuatkan guru/jadual: '+e.message,true)}
 }
@@ -1933,11 +1934,11 @@ function optionStaff(id,choice){
 }
 // V2.7.6: Nama PK Pendidikan Khas yang disahkan pihak sekolah.
 // Gunakan rekod guru Supabase, bukan ID statik atau nama akaun pengguna yang mencetak.
-const weeklyVerifierName='MARINA BINTI HAJI ABU BAKAR';
+// Penyemak mingguan: kakitangan berjawatan PK Pendidikan Khas (dibaca daripada Supabase; tiada nama dalam kod awam).
+let weeklyVerifierGuruId=null;
 const weeklyVerifierRole='Penolong Kanan Pendidikan Khas';
 function getDefaultWeeklyVerifier(){
- const normalize=s=>String(s||'').normalize('NFKC').replace(/\s+/g,' ').trim().toUpperCase();
- return staff.find(t=>t.aktif&&normalize(t.nama_guru)===weeklyVerifierName)||null;
+ return weeklyVerifierGuruId?staff.find(t=>t.aktif&&String(t.id)===String(weeklyVerifierGuruId))||null:null;
 }
 // V2.7.8 — Pengesah bulanan disimpan secara berpusat; tidak meletakkan nama pengetua dalam kod awam.
 let principalSetting=null,principalSettingsStatus='';
