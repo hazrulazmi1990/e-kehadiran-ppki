@@ -583,7 +583,9 @@ header.top .hero-identity{min-height:0!important}
  </div>
 </section>
 <section class="panel hidden" id="adminHub"><div class="card"><h3>⚙️ Menu ADMIN</h3><p class="muted small">Fungsi pengurusan untuk ADMIN sahaja. Guru biasa tidak melihat menu ini.</p>
-<div class="admin-menu"><button class="hidden" data-tab="adminSettings" id="adminSettingsNav" type="button">📅 Takwim &amp; Pengetua</button><button class="hidden" data-tab="sessionManager" id="sessionNav" type="button">📚 Pengurusan Sesi</button><button class="hidden" data-tab="auditPanel" id="auditNav" type="button">🛡️ Audit</button><button class="hidden" data-tab="manageCloud" id="adminNav" type="button">⚙️ Pengurusan Ujian</button></div></div></section>
+<div class="admin-menu"><button class="hidden" data-tab="adminSettings" id="adminSettingsNav" type="button">📅 Takwim &amp; Pengetua</button><button class="hidden" data-tab="sessionManager" id="sessionNav" type="button">📚 Pengurusan Sesi</button><button class="hidden" data-tab="auditPanel" id="auditNav" type="button">🛡️ Audit</button><button class="hidden" data-tab="manageCloud" id="adminNav" type="button">⚙️ Pengurusan Ujian</button></div></div>
+<div class="card"><h3>💾 Sandaran data</h3><p class="muted small">Muat turun salinan penuh semua rekod (murid, kehadiran, kakitangan, laporan, takwim dan audit) ke fail JSON. Simpan fail di tempat selamat — fail ini mengandungi nama murid. Cadangan: sekurang-kurangnya sebulan sekali.</p>
+<div class="actions"><button class="primary" id="backupDownload" type="button">💾 Muat turun sandaran</button></div><p class="muted small" id="backupStatus" role="status"></p></div></section>
 <section class="panel hidden" id="adminSettings"><button class="ghost admin-back" data-admin-back type="button">← Menu ADMIN</button><div class="card"><h3>📅 Takwim hari sekolah &amp; Pengetua</h3>
 <div class="row"><div class="field"><label for="hubPeriodType">Tempoh takwim</label><select id="hubPeriodType"><option value="MINGGUAN">Minggu tarikh Dashboard</option><option value="BULANAN">Bulan tarikh Dashboard</option></select></div></div><p class="muted small" id="hubPeriodRange"></p><div id="adminSettingsHost"></div></div></section>
 <section class="panel hidden" id="auditPanel"><button class="ghost admin-back" data-admin-back type="button">← Menu ADMIN</button><div class="card"><h3>🛡️ Log audit kehadiran (ADMIN)</h3><p class="muted">20 rekod terkini berkaitan murid rekaan sahaja.</p><button class="ghost" id="auditBtn">Semak log audit</button><pre id="audit">Belum disemak.</pre></div></section>
@@ -1578,6 +1580,27 @@ $('dashAttendance').onclick=()=>openTab('attendance');
 $('dashDuty').onclick=()=>openTab('duty');
 $('dashStaff').onclick=()=>{openTab('attendance');setTimeout(()=>$('staffCard')?.scrollIntoView({behavior:'smooth',block:'start'}),50)};
 document.querySelectorAll('[data-admin-back]').forEach(b=>b.onclick=()=>$('adminHubNav').click());
+// V2.8 — sandaran penuh oleh ADMIN (dibaca melalui RLS; tiada data dihantar ke tempat lain)
+const BACKUP_TABLES=[['sesi_persekolahan','tahun'],['kelas','id'],['murid','id'],['penempatan_sesi','id'],['guru','id'],['kakitangan','id'],['tugasan_guru','id'],
+ ['kalendar_persekolahan','tarikh'],['minggu_akademik_kpm','tarikh_mula'],['tetapan_pengetua','sesi'],['kehadiran','id'],['audit_kehadiran','id'],
+ ['kehadiran_kakitangan','id'],['audit_kehadiran_kakitangan','id'],['laporan_guru_harian','id'],['laporan_berkala','id']];
+$('backupDownload').onclick=async()=>{
+ if(!adminAllowed)return;const btn=$('backupDownload'),st=$('backupStatus');btn.disabled=true;
+ const out={aplikasi:'e-Kehadiran PPKI',versi:'V2.8.0',dijana:new Date().toISOString(),oleh:user?.email||'',jadual:{}};
+ try{
+  for(const [t,col] of BACKUP_TABLES){
+   st.textContent='Membaca '+t+'…';const rows=[];
+   for(let off=0;off<200000;off+=1000){const {data,error}=await sb.from(t).select('*').order(col,{ascending:true}).range(off,off+999);if(error)throw Error(t+': '+error.message);rows.push(...(data||[]));if((data||[]).length<1000)break}
+   out.jadual[t]=rows;
+  }
+  const blob=new Blob([JSON.stringify(out,null,1)],{type:'application/json'});const a=document.createElement('a');
+  const d=new Date(),tag=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+  a.href=URL.createObjectURL(blob);a.download=`sandaran-ekehadiran-ppki-${tag}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+  const n=Object.values(out.jadual).reduce((x,r)=>x+r.length,0);
+  st.textContent=`✅ Sandaran dimuat turun: ${Object.keys(out.jadual).length} jadual, ${n} rekod (${(blob.size/1024).toFixed(0)} KB).`;
+ }catch(e){st.textContent='❌ Sandaran gagal: '+(isNetworkError(e)?'tiada sambungan internet.':e.message)}
+ finally{btn.disabled=false}
+};
 // V2.8 — pindahkan gambar sekolah ke dalam Maklumat; takwim & pengetua ke panel ADMIN
 {const ph=document.querySelector('header.top .hero-photo'),src=ph?.querySelector('img')?.src;
  if(src){const h=document.querySelector('header.top');h.style.backgroundImage=`linear-gradient(100deg,rgba(14,52,98,1) 0%,rgba(14,52,98,.96) 30%,rgba(16,70,125,.55) 55%,rgba(20,110,140,.08) 100%),url("${src}")`;h.classList.add('has-photo');ph.remove();}

@@ -1,0 +1,22 @@
+# Mengelakkan projek Supabase (pelan percuma) dijeda selepas 7 hari tanpa aktiviti.
+# Hanya memanggil fungsi ping() yang tidak membaca sebarang data.
+name: Supabase kekal aktif
+on:
+  schedule:
+    - cron: "17 1 */2 * *"   # setiap 2 hari, 09:17 pagi waktu Malaysia
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Panggil ping()
+        env:
+          SB_URL: https://umagwcxfnhuynkqbwpbg.supabase.co
+          # Kunci awam (publishable) yang sama seperti dalam app.html; bukan kunci rahsia.
+          SB_KEY: sb_publishable_yMjaaC8wu-9ehzUrib1-cg_NyAP6Jep
+        run: |
+          res=$(curl -fsS -X POST "$SB_URL/rest/v1/rpc/ping" -H "apikey: $SB_KEY" -H "Content-Type: application/json" -d '{}')
+          echo "Jawapan: $res"
+          test "$res" = '"ok"'
