@@ -5,7 +5,8 @@ Sistem kehadiran murid Program Pendidikan Khas Integrasi (PPKI). Status semasa: 
 ## Fail utama
 | Fail | Fungsi |
 |---|---|
-| `app.html` | Aplikasi terkini (V2.7.16) |
+| `app.html` | Aplikasi rasmi semasa (V2.7.16) |
+| `app-v2-8.html` | V2.8 untuk diuji — tidak mengganggu `app.html` |
 | `index.html` | Pautan utama — terus membuka `app.html` |
 | `pwa-sw.js`, `e_kehadiran_manifest.webmanifest`, `pwa-icon.svg` | Membolehkan aplikasi dipasang di telefon |
 | `arkib/` | Versi lama (V1.6 – V2.7.15) untuk rujukan sahaja |
@@ -23,3 +24,10 @@ Sistem kehadiran murid Program Pendidikan Khas Integrasi (PPKI). Status semasa: 
 
 ## Nota keselamatan
 Service worker hanya menyimpan fail aplikasi. Data murid dan permintaan Supabase tidak disimpan dalam cache peranti.
+
+## V2.8 (sedang diuji)
+- Kehadiran Guru & PPM: diisi oleh guru bertugas / guru zikir minggu itu atau ADMIN; status Hadir, MC, CRK, Kursus, Cuti, Urusan rasmi, Tidak hadir; disimpan dengan audit.
+- Pilihan sumber data (Ujian / Rintis / Rasmi) kekal apabila aplikasi dibuka semula.
+- Simpanan disekat jika data sesi atau tarikh belum disahkan, atau tiada internet.
+- Amaran jelas jika internet terputus atau simpanan gagal.
+- SQL pangkalan data: `supabase/migrations/`.
