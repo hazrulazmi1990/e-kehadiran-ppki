@@ -1,4 +1,9 @@
-# e-Kehadiran PPKI — SMK Redang Panjang
+# e-Bertugas PPKI
+
+**Sistem Pengurusan Kehadiran dan Laporan Guru Bertugas Program Pendidikan Khas Integrasi** — SMK Redang Panjang.
+
+(Sebelum V2.8 dikenali sebagai *e-Kehadiran PPKI*.)
+
 
 Sistem kehadiran murid Program Pendidikan Khas Integrasi (PPKI). Status semasa: **kajian rintis 2026** (bukan rekod rasmi).
 
