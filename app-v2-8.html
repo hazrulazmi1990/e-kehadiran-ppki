@@ -989,14 +989,23 @@ function renderDashboard(){
  $('sessionInfo').textContent=`${sessionStateText()} · ${classes.length} kelas · ${total} murid aktif (${rosterKind()})`; 
  renderAcademicWeeks();
 }
+// V2.8 — hanya ADMIN atau guru bertugas / zikir bagi tarikh itu boleh menanda kehadiran murid
+function canMarkAttendance(d){
+ if(!user||!officialWriteAllowed())return false;
+ if(adminAllowed)return true;
+ const du=dutyFor(d),me=staff.find(t=>t.user_id===user.id&&t.aktif);
+ return !!me&&!!du&&(String(du.guru_bertugas_id)===String(me.id)||String(du.guru_zikir_id)===String(me.id));
+}
 function renderAttendance(){
  const cid=$('classSelect').value,d=$('attendanceDate').value;
  const ss=students.filter(s=>String(s.kelas_id)===String(cid));
  const done=ss.filter(s=>!!dayRecord(s.id)).length;
  $('bulkInfo').textContent=ss.length?`${done}/${ss.length} murid ditanda bagi ${showDateMY(d)}.`:'Tiada murid dalam kelas ini.';
- $('markAll').disabled=busy||!ss.length||!validSessionDate(d)||!officialWriteAllowed();
+ const canMark=canMarkAttendance(d);
+ $('markAll').disabled=busy||!ss.length||!validSessionDate(d)||!canMark;
+ if(ss.length&&!canMark&&officialWriteAllowed())$('bulkInfo').textContent+=' 🔒 Baca sahaja — hanya guru bertugas / guru zikir minggu ini atau ADMIN boleh menanda.';
  $('studentList').innerHTML=ss.length?ss.map(s=>{
-  const r=dayRecord(s.id);return `<div class="student"><div><b>${esc(s.nama_murid)}</b><div class="muted">${esc(className(s.kelas_id))}</div><div class="muted">${r?`Dikemas kini: ${esc(syncClock(r.updated_at))}`:"Belum ditanda"}</div></div><div class="choices"><button data-student="${esc(s.id)}" data-status="HADIR" ${!officialWriteAllowed()?'disabled title="Sesi PERSEDIAAN — baca sahaja"':''} class="yes ${r?.status==='HADIR'?'selected':''}">✓ Hadir</button><button data-student="${esc(s.id)}" data-status="TIDAK HADIR" ${!officialWriteAllowed()?'disabled title="Sesi PERSEDIAAN — baca sahaja"':''} class="no ${r?.status==='TIDAK HADIR'?'selected':''}">✕ Tidak hadir</button>${adminAllowed?`<button data-student="${esc(s.id)}" data-status="" class="ghost ${!r?'selected':''}">Kosong</button>`:''}</div>${r?.status==='TIDAK HADIR'?`<div class="field"><label for="reason-${esc(s.id)}">Sebab tidak hadir</label><select id="reason-${esc(s.id)}" data-reason-student="${esc(s.id)}">${['Belum dimaklumkan','Sakit','Urusan keluarga','Pengangkutan','Ujian sistem','Lain-lain'].map(v=>`<option value="${esc(v)}" ${r.sebab===v?'selected':''}>${esc(v)}</option>`).join('')}</select></div>`:''}</div>`
+  const r=dayRecord(s.id);return `<div class="student"><div><b>${esc(s.nama_murid)}</b><div class="muted">${esc(className(s.kelas_id))}</div><div class="muted">${r?`Dikemas kini: ${esc(syncClock(r.updated_at))}`:"Belum ditanda"}</div></div><div class="choices"><button data-student="${esc(s.id)}" data-status="HADIR" ${!officialWriteAllowed()?'disabled title="Sesi PERSEDIAAN — baca sahaja"':!canMark?'disabled title="Baca sahaja — bukan guru bertugas / zikir"':''} class="yes ${r?.status==='HADIR'?'selected':''}">✓ Hadir</button><button data-student="${esc(s.id)}" data-status="TIDAK HADIR" ${!officialWriteAllowed()?'disabled title="Sesi PERSEDIAAN — baca sahaja"':!canMark?'disabled title="Baca sahaja — bukan guru bertugas / zikir"':''} class="no ${r?.status==='TIDAK HADIR'?'selected':''}">✕ Tidak hadir</button>${adminAllowed?`<button data-student="${esc(s.id)}" data-status="" ${!adminAllowed||!canMark?'disabled title="Hanya ADMIN boleh mengosongkan"':''} class="ghost ${!r?'selected':''}">Kosong</button>`:''}</div>${r?.status==='TIDAK HADIR'?`<div class="field"><label for="reason-${esc(s.id)}">Sebab tidak hadir</label><select id="reason-${esc(s.id)}" data-reason-student="${esc(s.id)}" ${canMark?'':'disabled'}>${['Belum dimaklumkan','Sakit','Urusan keluarga','Pengangkutan','Ujian sistem','Lain-lain'].map(v=>`<option value="${esc(v)}" ${r.sebab===v?'selected':''}>${esc(v)}</option>`).join('')}</select></div>`:''}</div>`
  }).join(''):'<p class="muted">Pilih kelas yang mengandungi murid.</p>';
 }
 function report(){
@@ -1138,6 +1147,7 @@ async function mark(id,st){
  if(!commitDateText('attendanceDate'))return;
  const s=students.find(x=>String(x.id)===String(id));if(!user||!s||busy)return notify('Murid tidak dapat dipilih.',true);
  {const why=sourceProblem($('attendanceDate').value);if(why)return notify('Simpanan disekat: '+why,true);}
+ if(!canMarkAttendance($('attendanceDate').value))return notify('Baca sahaja: hanya guru bertugas / guru zikir minggu ini atau ADMIN boleh menanda kehadiran.',true);
  if(!allowedStudentName(s.nama_murid)||!allowedClassName(className(s.kelas_id)))return notify('Murid atau kelas tidak sepadan dengan mod dipilih.',true);
  if(!officialWriteAllowed())return notify('Sesi 2027 masih PERSEDIAAN. Kehadiran murid sebenar dikunci sehingga sesi disahkan AKTIF.',true);
  if(st===''&&!adminAllowed)return notify('Mengosongkan rekod dikhaskan kepada ADMIN dalam mod ujian.',true);
@@ -1169,6 +1179,7 @@ async function markAll(){
  if(!officialWriteAllowed())return notify('Sesi 2027 masih PERSEDIAAN. Kehadiran sebenar tidak boleh disimpan.',true);
  if(snapshotDate!==d)return notify('Data tarikh ini belum selesai dimuatkan. Muat semula awan dahulu.',true);
  {const why=sourceProblem(d);if(why)return notify('Simpanan disekat: '+why,true);}
+ if(!canMarkAttendance(d))return notify('Baca sahaja: hanya guru bertugas / guru zikir minggu ini atau ADMIN boleh menanda kehadiran.',true);
  if(busy)return;
  const cid=$('classSelect').value,ss=students.filter(s=>String(s.kelas_id)===String(cid));
  if(!ss.length)return notify('Kelas ini tiada murid.',true);
