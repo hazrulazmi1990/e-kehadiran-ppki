@@ -458,6 +458,7 @@ header.top .hero-identity{min-height:0!important}
 <div class="card"><div class="row"><div class="field"><label for="dateDisplay">Tarikh laporan</label><div class="date-control"><input aria-label="Tarikh dalam format hari/bulan/tahun" autocomplete="off" class="date-visible" id="dateDisplay" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" spellcheck="false" title="Taip tarikh sebagai dd/mm/yyyy" type="text"/><button aria-label="Buka kalendar" class="date-calendar" data-picker="date" title="Pilih melalui kalendar" type="button">📅</button><input aria-hidden="true" class="date-native" id="date" tabindex="-1" type="date"/></div></div><div class="field"><label for="session">Sesi persekolahan (ujian)</label><select id="session"><option selected="selected" value="2026">2026 · Ujian rintis</option><option value="2027">2027 · Persediaan</option><option value="2028">2028 · Belum dibuka</option></select></div></div><p class="muted" id="sessionInfo">Memaparkan data rekaan mengikut sesi yang tersedia di Supabase.</p><p class="muted" id="academicWeekStatus" role="status" style="font-weight:650;margin:5px 0 0">📘 Minggu KPM 2027 akan dipaparkan selepas takwim dimuatkan.</p><details class="details-extra"><summary>Maklumat keselamatan sesi &amp; mod ujian</summary><p class="session-note small"><b>Mod ujian V2.1:</b> Kehadiran hanya boleh ditanda jika tahun pada tarikh sepadan dengan sesi dipilih. Sesi 2026 untuk ujian rintis; sesi 2027 kekal dalam mod PERSEDIAAN sehingga penempatan rasmi dan akses pengguna disahkan. Murid rekaan mesti didaftarkan ke setiap sesi melalui ADMIN.</p></details></div>
 <div class="card"><div class="row"><div class="field"><label for="rosterMode">Sumber senarai murid</label><select id="rosterMode"><option value="UJIAN">Data rekaan (ujian)</option><option value="RINTIS_2026">Senarai disahkan 2026 (rintis)</option><option value="RASMI_2027">Senarai penempatan 2027 (semakan ADMIN)</option></select></div></div><p class="muted small">Senarai sebenar dibaca daripada Supabase. Penempatan 2027 perlu disahkan oleh ADMIN; ketika sesi berstatus PERSEDIAAN, paparannya hanya untuk semakan dan kehadiran rasmi disekat.</p></div>
 <div class="card compact-duty"><div class="row"><h3>📅 Guru Bertugas Minggu Ini</h3><button class="ghost" id="dashDuty" type="button">Lihat jadual</button></div><div class="muted" id="todayDuty">Belum dimuatkan.</div></div>
+<div class="card hidden" id="recorderNote" role="note" style="border-left:5px solid #1f7a5a"><b>📝 Anda log masuk sebagai Pencatat Kehadiran (PPM).</b><div class="muted">Anda boleh menanda kehadiran murid setiap hari sekolah sebagai sandaran guru bertugas dan guru zikir. Laporan bertugas, kehadiran Guru &amp; PPM dan tetapan diurus oleh guru bertugas / ADMIN.</div></div>
 <div class="card dashboard-actions" aria-label="Tindakan utama">
   <h3>⚡ Tindakan Utama</h3>
   <div class="quick-grid four">
@@ -913,7 +914,7 @@ function scheduledDutyTeacher(date){
 }
 
 function staffOptions(id, chosen){
- const el=$(id),active=staff.filter(t=>t.aktif);
+ const el=$(id),active=staff.filter(t=>t.aktif&&dutyEligible(t));
  el.innerHTML='<option value="">— Pilih guru aktif —</option>'+active.map(t=>`<option value="${esc(t.id)}">${esc(t.nama_guru)}</option>`).join('');
  if(chosen&&!active.some(t=>String(t.id)===String(chosen))){const former=teacherById(chosen);if(former)el.add(new Option(former.nama_guru+' (tidak aktif)',String(former.id)))}
  el.value=chosen?String(chosen):'';
@@ -939,7 +940,7 @@ async function loadStaff(){
   if(g.error)throw g.error;if(t.error)throw t.error;
   staff=g.data||[];dutySchedule=t.data||[];
   try{const pk=await sb.from('kakitangan').select('guru_id').eq('aktif',true).ilike('jawatan','PK Pendidikan Khas%').not('guru_id','is',null).limit(1);weeklyVerifierGuruId=pk.error?null:(pk.data?.[0]?.guru_id??null)}catch(e){weeklyVerifierGuruId=null}
-  renderDuty();renderReport();renderTeacherAdmin();renderStaffAttendance();if(!dailyDirty)renderDailyForm();if(periodAvailable&&!periodDirty)renderPeriodReport();
+  renderDuty();renderReport();renderTeacherAdmin();renderStaffAttendance();applyUserRoleUI();if(loaded)renderAttendance();if(!dailyDirty)renderDailyForm();if(periodAvailable&&!periodDirty)renderPeriodReport();
  }catch(e){staff=[];dutySchedule=[];renderDuty();notify('Gagal memuatkan guru/jadual: '+e.message,true)}
 }
 
@@ -990,10 +991,15 @@ function renderDashboard(){
  renderAcademicWeeks();
 }
 // V2.8 — hanya ADMIN atau guru bertugas / zikir bagi tarikh itu boleh menanda kehadiran murid
+// V2.8 — PENCATAT (PPM sandaran): tanda kehadiran murid setiap hari sekolah sahaja
+const isRecorder=t=>!!t&&t.peranan==='PENCATAT';
+const dutyEligible=t=>!isRecorder(t);
+function myStaffRow(){return user?staff.find(t=>t.user_id===user.id&&t.aktif):null}
 function canMarkAttendance(d){
  if(!user||!officialWriteAllowed())return false;
  if(adminAllowed)return true;
- const du=dutyFor(d),me=staff.find(t=>t.user_id===user.id&&t.aktif);
+ const du=dutyFor(d),me=myStaffRow();
+ if(isRecorder(me))return true;
  return !!me&&!!du&&(String(du.guru_bertugas_id)===String(me.id)||String(du.guru_zikir_id)===String(me.id));
 }
 function renderAttendance(){
@@ -1003,7 +1009,7 @@ function renderAttendance(){
  $('bulkInfo').textContent=ss.length?`${done}/${ss.length} murid ditanda bagi ${showDateMY(d)}.`:'Tiada murid dalam kelas ini.';
  const canMark=canMarkAttendance(d);
  $('markAll').disabled=busy||!ss.length||!validSessionDate(d)||!canMark;
- if(ss.length&&!canMark&&officialWriteAllowed())$('bulkInfo').textContent+=' 🔒 Baca sahaja — hanya guru bertugas / guru zikir minggu ini atau ADMIN boleh menanda.';
+ if(ss.length&&!canMark&&officialWriteAllowed())$('bulkInfo').textContent+=' 🔒 Baca sahaja — hanya guru bertugas / guru zikir minggu ini, pencatat kehadiran atau ADMIN boleh menanda.';
  $('studentList').innerHTML=ss.length?ss.map(s=>{
   const r=dayRecord(s.id);return `<div class="student"><div><b>${esc(s.nama_murid)}</b><div class="muted">${esc(className(s.kelas_id))}</div><div class="muted">${r?`Dikemas kini: ${esc(syncClock(r.updated_at))}`:"Belum ditanda"}</div></div><div class="choices"><button data-student="${esc(s.id)}" data-status="HADIR" ${!officialWriteAllowed()?'disabled title="Sesi PERSEDIAAN — baca sahaja"':!canMark?'disabled title="Baca sahaja — bukan guru bertugas / zikir"':''} class="yes ${r?.status==='HADIR'?'selected':''}">✓ Hadir</button><button data-student="${esc(s.id)}" data-status="TIDAK HADIR" ${!officialWriteAllowed()?'disabled title="Sesi PERSEDIAAN — baca sahaja"':!canMark?'disabled title="Baca sahaja — bukan guru bertugas / zikir"':''} class="no ${r?.status==='TIDAK HADIR'?'selected':''}">✕ Tidak hadir</button>${adminAllowed?`<button data-student="${esc(s.id)}" data-status="" ${!adminAllowed||!canMark?'disabled title="Hanya ADMIN boleh mengosongkan"':''} class="ghost ${!r?'selected':''}">Kosong</button>`:''}</div>${r?.status==='TIDAK HADIR'?`<div class="field"><label for="reason-${esc(s.id)}">Sebab tidak hadir</label><select id="reason-${esc(s.id)}" data-reason-student="${esc(s.id)}" ${canMark?'':'disabled'}>${['Belum dimaklumkan','Sakit','Urusan keluarga','Pengangkutan','Ujian sistem','Lain-lain'].map(v=>`<option value="${esc(v)}" ${r.sebab===v?'selected':''}>${esc(v)}</option>`).join('')}</select></div>`:''}</div>`
  }).join(''):'<p class="muted">Pilih kelas yang mengandungi murid.</p>';
@@ -1685,6 +1691,8 @@ function renderDashActions(){
  };
 chooseTeacherReport('daily');
 function applyUserRoleUI(){
+ const rec=!adminAllowed&&isRecorder(myStaffRow());
+ $('recorderNote').classList.toggle('hidden',!rec);
  for(const id of ['dutySettingsCard','dutyImportAdmin'])$(id).classList.toggle('hidden',!adminAllowed);
  const option=$('periodType').querySelector('[value="BULANAN"]');
  if(option){option.hidden=!adminAllowed;option.disabled=!adminAllowed;}
@@ -1975,7 +1983,7 @@ function canSavePeriod(){
 }
 function optionStaff(id,choice){
  const el=$(id),prev=choice==null?'':String(choice);
- el.innerHTML='<option value="">— Pilih nama guru —</option>'+staff.filter(t=>t.aktif||String(t.id)===prev).map(t=>`<option value="${esc(t.id)}">${esc(t.nama_guru)}${t.aktif?'':' (tidak aktif)'}</option>`).join('');
+ el.innerHTML='<option value="">— Pilih nama guru —</option>'+staff.filter(t=>dutyEligible(t)&&(t.aktif||String(t.id)===prev)).map(t=>`<option value="${esc(t.id)}">${esc(t.nama_guru)}${t.aktif?'':' (tidak aktif)'}</option>`).join('');
  el.value=prev;
 }
 // V2.7.6: Nama PK Pendidikan Khas yang disahkan pihak sekolah.
@@ -2612,7 +2620,7 @@ function assessDutyImport(rawRows){
  let columns,head=0;for(let i=0;i<Math.min(8,rawRows.length);i++){try{columns=importHeaderColumns(rawRows[i]);head=i;break}catch(e){}}
  if(!columns)throw Error('Tiada lajur jadual yang dikenali. Gunakan contoh CSV yang disediakan.');
  const year=getImportYear(),existing=[...dutySchedule],rows=[],errors=[],seen=[];
- const teacherMap=new Map();for(const t of staff.filter(x=>x.aktif)){const k=normalizedTeacher(t.nama_guru);if(teacherMap.has(k))teacherMap.set(k,null);else teacherMap.set(k,t);}
+ const teacherMap=new Map();for(const t of staff.filter(x=>x.aktif&&dutyEligible(x))){const k=normalizedTeacher(t.nama_guru);if(teacherMap.has(k))teacherMap.set(k,null);else teacherMap.set(k,t);}
  for(let i=head+1;i<rawRows.length;i++){
   const r=rawRows[i];if(!r||!r.some(x=>String(x||'').trim()))continue;
   const from=parseImportDate(r[columns.from]),to=parseImportDate(r[columns.to]);
