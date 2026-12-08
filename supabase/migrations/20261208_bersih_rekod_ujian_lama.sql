@@ -1,0 +1,3 @@
+-- Dijalankan 08/12/2026: buang 7 rekod kehadiran kelas ujian lama (hari bukan sekolah / tanpa penempatan)
+-- dan 8 rekod kakitangan cubaan 04/12/2026. Salinan disimpan dalam skema sandaran_20261208; audit merekod pemadaman.
+-- (Rujukan sahaja — jangan jalankan semula.)
