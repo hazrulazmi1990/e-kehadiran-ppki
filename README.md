@@ -14,7 +14,6 @@ Sistem kehadiran murid Program Pendidikan Khas Integrasi (PPKI). Status semasa: 
 | `app-v2-8.html` | Salinan ujian V2.8 — untuk menguji perubahan baharu sebelum masuk `app.html` |
 | `index.html` | Pautan utama — terus membuka `app.html` |
 | `pwa-sw.js`, `e_kehadiran_manifest.webmanifest`, `pwa-icon.svg` | Membolehkan aplikasi dipasang di telefon |
-| `arkib/` | Versi lama (V1.6 – V2.7.16) untuk rujukan sahaja |
 
 ## Ciri utama
 - Ambil kehadiran harian murid (data disimpan dalam Supabase)
