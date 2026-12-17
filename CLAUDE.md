@@ -8,7 +8,7 @@ pengguna kerap guna telefon.
 
 - **Satu fail HTML (PWA)**, tiada build step. Dihoskan GitHub Pages:
   https://hazrulazmi1990.github.io/e-kehadiran-ppki/
-  - `app.html` — versi **rasmi** (V2.8.0). Jangan ubah kecuali diminta.
+  - `app.html` — versi **rasmi** (V2.8.1). Jangan ubah kecuali diminta.
   - `app-v2-8.html` — salinan **ujian** V2.8, tempat semua kerja baharu sebelum masuk `app.html`.
   - `index.html`, `e_kehadiran_manifest.webmanifest`, `pwa-sw.js`, `pwa-icon.svg` — PWA.
   - `arkib/` — versi lama (nama guru diganti GURU A–F).
