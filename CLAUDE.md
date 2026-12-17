@@ -12,7 +12,7 @@ pengguna kerap guna telefon.
   - `app-v2-8.html` — salinan **ujian** V2.8, tempat semua kerja baharu sebelum masuk `app.html`.
   - `index.html`, `e_kehadiran_manifest.webmanifest`, `pwa-sw.js`, `pwa-icon.svg` — PWA.
   - `pustaka/` — salinan `supabase-js` versi tetap (MIT) untuk `app.html` dan `app-v2-8.html`. Jangan guna CDN; CSP menyekat skrip luar. Jika versi ditukar, kemas kini juga `pwa-sw.js`.
-  - `arkib/` — versi lama (nama guru diganti GURU A–F).
+  - Versi lama (`arkib/`) sudah dibuang daripada laman awam; salinannya dalam sejarah git, commit `99e3d8f`. Jangan letak semula versi lama dalam repo.
 - **Backend: Supabase** (Postgres 17, pelan percuma), projek `umagwcxfnhuynkqbwpbg`.
   Kunci dalam HTML ialah kunci *publishable* (awam) — bukan rahsia.
 - `supabase/migrations/` — salinan migrasi V2.8 (rujukan; sudah diterapkan).
@@ -57,7 +57,7 @@ dashboard, hub ADMIN, sandaran, kongsi WhatsApp ke kumpulan waris, peranan PENCA
 Data ujian 2026 sudah dibersihkan (15/12).
 
 Siap untuk sesi 2027 (17/12):
-- V2.8 ialah app rasmi; sandaran V2.7.16 di `arkib/app_v2_7_16_sandaran_2026-12-17.html`.
+- V2.8 ialah app rasmi; sandaran V2.7.16 dalam sejarah git: `git show 99e3d8f:arkib/app_v2_7_16_sandaran_2026-12-17.html`.
   Amaran "BUKAN REKOD RASMI" ikut sumber data, dan app terus dibuka pada senarai rasmi apabila sesi 2027 AKTIF.
 - `kalendar_persekolahan` 2027 disahkan dengan senarai cuti Perak: 199 hari SEKOLAH, 166 CUTI.
   Cuti peristiwa sekolah belum dimasukkan.
@@ -80,5 +80,4 @@ git init
 git remote add origin https://github.com/hazrulazmi1990/e-kehadiran-ppki
 git fetch origin main
 git reset --mixed origin/main
-git checkout -- arkib
 ```
