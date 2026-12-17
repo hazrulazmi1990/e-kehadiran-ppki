@@ -11,6 +11,7 @@ pengguna kerap guna telefon.
   - `app.html` — versi **rasmi** (V2.8.1). Jangan ubah kecuali diminta.
   - `app-v2-8.html` — salinan **ujian** V2.8, tempat semua kerja baharu sebelum masuk `app.html`.
   - `index.html`, `e_kehadiran_manifest.webmanifest`, `pwa-sw.js`, `pwa-icon.svg` — PWA.
+  - `pustaka/` — salinan `supabase-js` versi tetap (MIT) untuk `app-v2-8.html`. Jangan guna CDN; CSP menyekat skrip luar.
   - `arkib/` — versi lama (nama guru diganti GURU A–F).
 - **Backend: Supabase** (Postgres 17, pelan percuma), projek `umagwcxfnhuynkqbwpbg`.
   Kunci dalam HTML ialah kunci *publishable* (awam) — bukan rahsia.
