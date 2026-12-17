@@ -35,7 +35,8 @@ pengguna kerap guna telefon.
 `kelas`, `murid`, `guru`, `kakitangan`, `kehadiran`, `kehadiran_kakitangan`, `tugasan_guru`,
 `sesi_persekolahan` (2026 UJIAN, 2027/2028 PERSEDIAAN), `penempatan_sesi`, `kalendar_persekolahan`,
 `minggu_akademik_kpm`, `laporan_guru_harian`, `laporan_berkala`, `tetapan_pengetua`, `audit_*`.
-Skema sandaran (tiada akses awam): `sandaran_20261205`, `sandaran_20261208`, `sandaran_20261215`.
+Skema sandaran (tiada akses awam): `sandaran_20261205`, `sandaran_20261208`, `sandaran_20261215`,
+`sandaran_20261217`.
 
 ## Peraturan kerja (WAJIB)
 
@@ -54,14 +55,20 @@ Siap: V2.8 (kehadiran Guru & PPM, kepala surat rasmi, laporan harian/mingguan/bu
 dashboard, hub ADMIN, sandaran, kongsi WhatsApp ke kumpulan waris, peranan PENCATAT).
 Data ujian 2026 sudah dibersihkan (15/12).
 
+Siap untuk sesi 2027 (17/12):
+- V2.8 ialah app rasmi; sandaran V2.7.16 di `arkib/app_v2_7_16_sandaran_2026-12-17.html`.
+  Amaran "BUKAN REKOD RASMI" ikut sumber data, dan app terus dibuka pada senarai rasmi apabila sesi 2027 AKTIF.
+- `kalendar_persekolahan` 2027 disahkan dengan senarai cuti Perak: 199 hari SEKOLAH, 166 CUTI.
+  Cuti peristiwa sekolah belum dimasukkan.
+- Laporan ujian bertarikh 04/01/2027 dipadam (sandaran dalam `sandaran_20261217`).
+
 Belum siap — persediaan sesi 2027 (mula 04/01/2027):
 1. Penempatan murid 2027 — cikgu sedang isi Sheet "Penempatan Murid PPKI 2027"; kemudian import ke
-   `penempatan_sesi` (sesi 2027) dan buang murid/kelas ujian.
+   `penempatan_sesi` (sesi 2027) dan buang murid/kelas ujian. Sudah ada satu penempatan 2027 — semak sama ada
+   ia murid ujian.
 2. Nama Pengetua 2027 dalam `tetapan_pengetua`.
-3. Sahkan 207 tarikh bertanda "semak" dalam `kalendar_persekolahan` 2027 dengan takwim Perak.
-4. (Siap) V2.8 ialah app rasmi; sandaran V2.7.16 di `arkib/app_v2_7_16_sandaran_2026-12-17.html`.
-5. Tukar sesi 2027 kepada AKTIF sebelum 04/01/2027.
-6. Satu `laporan_guru_harian` bertarikh 04/01/2027 mungkin rekod ujian — tanya sebelum padam.
+3. Uji V2.8 rasmi dengan Supabase sebenar untuk semua peranan (setakat ini hanya Supabase tiruan).
+4. Tukar sesi 2027 kepada AKTIF sebelum 04/01/2027, selepas ujian lulus.
 
 ## Jika folder ini belum disambung ke git
 
