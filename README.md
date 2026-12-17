@@ -10,7 +10,7 @@ Sistem kehadiran murid Program Pendidikan Khas Integrasi (PPKI). Status semasa: 
 ## Fail utama
 | Fail | Fungsi |
 |---|---|
-| `app.html` | Aplikasi rasmi semasa (V2.8.1) |
+| `app.html` | Aplikasi rasmi semasa (V2.8.2) |
 | `app-v2-8.html` | Salinan ujian V2.8 — untuk menguji perubahan baharu sebelum masuk `app.html` |
 | `index.html` | Pautan utama — terus membuka `app.html` |
 | `pwa-sw.js`, `e_kehadiran_manifest.webmanifest`, `pwa-icon.svg` | Membolehkan aplikasi dipasang di telefon |
