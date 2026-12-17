@@ -1,6 +1,6 @@
-/* e-Kehadiran PPKI: only cache the public static application shell.
+/* e-Bertugas PPKI: only cache the public static application shell.
    NEVER intercept or cache Supabase/API requests or student data. */
-const SHELL_CACHE = 'ppki-shell-2026-v1';
+const SHELL_CACHE = 'ppki-shell-2026-v2';
 const APP_URL = new URL('./app.html', self.registration.scope).href;
 const STATIC_URLS = [
   APP_URL,
