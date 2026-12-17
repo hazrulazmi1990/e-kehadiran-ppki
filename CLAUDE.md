@@ -8,8 +8,8 @@ pengguna kerap guna telefon.
 
 - **Satu fail HTML (PWA)**, tiada build step. Dihoskan GitHub Pages:
   https://hazrulazmi1990.github.io/e-kehadiran-ppki/
-  - `app.html` — versi **rasmi** (V2.7.16). Jangan ubah kecuali diminta.
-  - `app-v2-8.html` — versi **V2.8.0 (ujian rintis)**, tempat semua kerja baharu.
+  - `app.html` — versi **rasmi** (V2.8.0). Jangan ubah kecuali diminta.
+  - `app-v2-8.html` — salinan **ujian** V2.8, tempat semua kerja baharu sebelum masuk `app.html`.
   - `index.html`, `e_kehadiran_manifest.webmanifest`, `pwa-sw.js`, `pwa-icon.svg` — PWA.
   - `arkib/` — versi lama (nama guru diganti GURU A–F).
 - **Backend: Supabase** (Postgres 17, pelan percuma), projek `umagwcxfnhuynkqbwpbg`.
@@ -59,7 +59,7 @@ Belum siap — persediaan sesi 2027 (mula 04/01/2027):
    `penempatan_sesi` (sesi 2027) dan buang murid/kelas ujian.
 2. Nama Pengetua 2027 dalam `tetapan_pengetua`.
 3. Sahkan 207 tarikh bertanda "semak" dalam `kalendar_persekolahan` 2027 dengan takwim Perak.
-4. Jadikan V2.8 app rasmi: sandaran `app.html`, salin V2.8, buang label "UJIAN RINTIS", tukar nama manifest ke e-Bertugas PPKI.
+4. (Siap) V2.8 ialah app rasmi; sandaran V2.7.16 di `arkib/app_v2_7_16_sandaran_2026-12-17.html`.
 5. Tukar sesi 2027 kepada AKTIF sebelum 04/01/2027.
 6. Satu `laporan_guru_harian` bertarikh 04/01/2027 mungkin rekod ujian — tanya sebelum padam.
 

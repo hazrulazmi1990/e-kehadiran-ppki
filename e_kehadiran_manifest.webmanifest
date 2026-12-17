@@ -1,8 +1,8 @@
 {
   "id": "/e-kehadiran-ppki/app.html",
-  "name": "e-Kehadiran PPKI SMK Redang Panjang",
-  "short_name": "e-Kehadiran PPKI",
-  "description": "Sistem e-Kehadiran PPKI SMK Redang Panjang — ujian rintis 2026",
+  "name": "e-Bertugas PPKI SMK Redang Panjang",
+  "short_name": "e-Bertugas PPKI",
+  "description": "Sistem Kehadiran dan Laporan Guru Bertugas PPKI SMK Redang Panjang",
   "lang": "ms-MY",
   "start_url": "./app.html",
   "scope": "./",
